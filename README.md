@@ -17,6 +17,7 @@
   <img alt="桌面端版本" src="https://img.shields.io/badge/Desktop-1.1.11-6F42C1?style=flat-square&logo=flutter&logoColor=white">
   <img alt="iOS" src="https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white">
   <img alt="许可证" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue?style=flat-square">
+  <a href="https://awesomemygo.dev/apps/loveace"><img alt="Listed on Awesome MyGo" src="https://awesomemygo.dev/badge.svg"></a>
 </p>
 
 ---
