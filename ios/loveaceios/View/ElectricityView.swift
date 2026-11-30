@@ -1,18 +1,25 @@
 import SwiftUI
 
-/// 电费页推入路由。用值路由推入，`navPath` 才能整体清空（闭包式 NavigationLink 不受 navPath 控制）。
-enum ElectricityRoute: Hashable {
-    case floors(buildingCode: String, buildingName: String)
-    case rooms(floorCode: String, floorName: String, buildingName: String)
+/// 选房弹窗的楼栋选择项。电费页从「更多」Tab 推入时已位于外层 NavigationStack 内，
+/// 把楼层/房间选择放进独立 sheet 的 NavigationStack，避免嵌套栈导致确认房间后无法返回。
+fileprivate struct ElectricityBuildingSelection: Identifiable, Hashable, Sendable {
+    let code: String
+    let name: String
+    var id: String { code }
+}
+
+fileprivate struct ElectricityFloorSelection: Hashable, Sendable {
+    let code: String
+    let name: String
 }
 
 struct ElectricityView: View {
     @Environment(AuthViewModel.self) private var authVM
     @State private var vm = ElectricityViewModel()
-    @State private var navPath = NavigationPath()
+    @State private var selectedBuilding: ElectricityBuildingSelection?
 
     var body: some View {
-        NavigationStack(path: $navPath) {
+        NavigationStack {
             Group {
                 if vm.boundRoomCode == nil {
                     unboundView
@@ -22,33 +29,27 @@ struct ElectricityView: View {
             }
             .navigationTitle("宿舍电费")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: ElectricityRoute.self) { route in
-                routeView(route)
-            }
             .onAppear {
                 if let isim = authVM.isimService { vm.initialize(service: isim); vm.autoLoad() }
             }
-        }
-    }
-
-    /// 绑定房间：写入偏好、开始查询电费，并清空推入路径，回到电费首页
-    private func confirmRoom(code: String, display: String) {
-        vm.bindRoom(code: code, display: display)
-        navPath = NavigationPath()
-    }
-
-    @ViewBuilder
-    private func routeView(_ route: ElectricityRoute) -> some View {
-        if let service = vm.getService() {
-            switch route {
-            case let .floors(code, name):
-                FloorPickerView(service: service, buildingCode: code, buildingName: name)
-            case let .rooms(floorCode, floorName, buildingName):
-                RoomPickerView(service: service, floorCode: floorCode, floorName: floorName, buildingName: buildingName) { code, display in
-                    confirmRoom(code: code, display: display)
+            .sheet(item: $selectedBuilding) { building in
+                if let service = vm.getService() {
+                    ElectricityRoomPickerSheet(
+                        service: service,
+                        buildingCode: building.code,
+                        buildingName: building.name
+                    ) { code, display in
+                        confirmRoom(code: code, display: display)
+                    }
                 }
             }
         }
+    }
+
+    /// 绑定房间：关闭选房弹窗、写入偏好并开始查询电费
+    private func confirmRoom(code: String, display: String) {
+        selectedBuilding = nil
+        vm.bindRoom(code: code, display: display)
     }
 
     // MARK: - Unbound
@@ -79,9 +80,22 @@ struct ElectricityView: View {
             } else {
                 Section {
                     ForEach(vm.buildings, id: \.["code"]) { b in
-                        NavigationLink(value: ElectricityRoute.floors(buildingCode: b["code"] ?? "", buildingName: b["name"] ?? "")) {
-                            Text(b["name"] ?? "")
+                        let code = b["code"] ?? ""
+                        let name = b["name"] ?? ""
+                        Button {
+                            guard !code.isEmpty, vm.getService() != nil else { return }
+                            selectedBuilding = ElectricityBuildingSelection(code: code, name: name)
+                        } label: {
+                            HStack {
+                                Text(name)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
                         }
+                        .foregroundStyle(.primary)
                     }
                 } header: {
                     Text("选择楼栋")
@@ -108,7 +122,10 @@ struct ElectricityView: View {
                     HStack {
                         Label(display, systemImage: "building.2.fill")
                         Spacer()
-                        Button("更换房间") { vm.clearBinding() }.font(.caption)
+                        Button("更换房间") {
+                            selectedBuilding = nil
+                            vm.clearBinding()
+                        }.font(.caption)
                     }
                 }
             }
@@ -322,6 +339,42 @@ struct TransferSheet: View {
     }
 }
 
+// MARK: - Room Picker Sheet
+
+private struct ElectricityRoomPickerSheet: View {
+    let service: ISIMService
+    let buildingCode: String
+    let buildingName: String
+    let onConfirm: (String, String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            FloorPickerView(
+                service: service,
+                buildingCode: buildingCode,
+                buildingName: buildingName
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+            .navigationDestination(for: ElectricityFloorSelection.self) { floor in
+                RoomPickerView(
+                    service: service,
+                    floorCode: floor.code,
+                    floorName: floor.name,
+                    buildingName: buildingName,
+                    onConfirm: onConfirm
+                )
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
 // MARK: - Floor Picker (own data, not shared)
 
 struct FloorPickerView: View {
@@ -340,7 +393,7 @@ struct FloorPickerView: View {
             } else {
                 Section("选择楼层 — \(buildingName)") {
                     ForEach(floors, id: \.["code"]) { f in
-                        NavigationLink(value: ElectricityRoute.rooms(floorCode: f["code"] ?? "", floorName: f["name"] ?? "", buildingName: buildingName)) {
+                        NavigationLink(value: ElectricityFloorSelection(code: f["code"] ?? "", name: f["name"] ?? "")) {
                             Text(f["name"] ?? "")
                         }
                     }
@@ -368,7 +421,7 @@ struct RoomPickerView: View {
     let onConfirm: (String, String) -> Void
     @State private var rooms: [[String: String]] = []
     @State private var isLoading = true
-    @Environment(\.dismiss) private var dismiss
+    @State private var hasConfirmed = false
 
     var body: some View {
         List {
@@ -380,14 +433,17 @@ struct RoomPickerView: View {
                 Section("选择房间 — \(buildingName) \(floorName)") {
                     ForEach(rooms, id: \.["code"]) { r in
                         Button {
+                            guard !hasConfirmed, let code = r["code"], !code.isEmpty else { return }
+                            hasConfirmed = true
                             let display = "\(buildingName) \(floorName) \(r["name"] ?? "")"
-                            onConfirm(r["code"] ?? "", display)
+                            onConfirm(code, display)
                         } label: {
                             HStack {
                                 Text(r["name"] ?? "")
                                 Spacer()
                                 Image(systemName: "bolt.fill").foregroundStyle(.yellow)
                             }
+                            .contentShape(Rectangle())
                         }
                         .foregroundStyle(.primary)
                     }
