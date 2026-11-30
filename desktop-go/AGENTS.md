@@ -28,6 +28,7 @@
 - `internal/app/smart_data.go`：`SmartData` 绑定服务，webview 经它读学校数据，复用 loveace-go 的 jwc，返回其结构体的 JSON。
 - `internal/host`：页面枚举、`Host` 接口（账号、主线程更新、打开页面）与后台读取 `Start`。
 - `internal/account`：学校账号与会话、密码存取。
+- `internal/analytics`：匿名使用统计（遥测）。`Start` 启动，`SetUser` / `ClearUser` 管当前学号（只留前四位与加盐哈希），`Track` 异步发送；未注入 apiKey 与 signingSecret 时不发请求。
 - `internal/read`：读取重试 `Retry`、读取状态 `State`（`Done` 与 `Loaded`/`Err`/`Value`）、错误文案 `ErrText`。
 - `internal/design`：组件（m3e）、形状、主题、图标（`assets/icons/`）、页面共用的布局常量与辅助函数、应用图标 `AppIcon`。
 - `internal/palette`：配色算法。

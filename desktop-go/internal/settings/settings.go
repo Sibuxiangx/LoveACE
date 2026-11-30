@@ -22,6 +22,8 @@ type Page struct {
 	onSignOut func()
 	st        *Settings
 	mail      mailPassword
+	// checkUpdate is what the 检查更新 row does; the shell sets it with SetCheckUpdate.
+	checkUpdate func()
 }
 
 // New reads the settings and makes the page. onSignOut is called after the
@@ -34,6 +36,10 @@ func New(h host.Host, onSignOut func()) *Page {
 // Settings is the settings the page changes. The same value is shared with
 // every other part of the app that reads or saves settings.
 func (p *Page) Settings() *Settings { return p.st }
+
+// SetCheckUpdate sets what the 检查更新 row does. The shell sets it once; the
+// row does nothing until then.
+func (p *Page) SetCheckUpdate(fn func()) { p.checkUpdate = fn }
 
 // signOut forgets the remembered password and the mail password, and hands the account over
 // to the shell.
@@ -118,6 +124,12 @@ func (p *Page) View(c *ui.Context, t *ui.Theme, s palette.Scheme) {
 					section(c, t, "关于", func() {
 						design.ListRow(c, t, "about", design.RowBadge{Shape: design.Cookie12, Icon: design.IconInfo, Fill: t.Accent, Tint: t.AccentText},
 							"彩带小工具", "版本 "+appVersion, nil, nil)
+						design.ListRow(c, t, "check-update", design.RowBadge{Shape: design.Flower5, Icon: design.IconRefresh, Fill: t.Accent, Tint: t.AccentText},
+							"检查更新", "检查是否有新版本", nil, func() {
+								if p.checkUpdate != nil {
+									p.checkUpdate()
+								}
+							})
 					})
 				})
 			})

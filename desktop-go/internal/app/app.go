@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/Sibuxiangx/loveace-desktop/internal/aac"
 	"github.com/Sibuxiangx/loveace-desktop/internal/account"
+	"github.com/Sibuxiangx/loveace-desktop/internal/analytics"
 	"github.com/Sibuxiangx/loveace-desktop/internal/card"
 	"github.com/Sibuxiangx/loveace-desktop/internal/competition"
 	"github.com/Sibuxiangx/loveace-desktop/internal/courseoffer"
@@ -62,6 +63,7 @@ func newApp(data *SmartData) *app {
 	a := &app{page: host.PageLogin, data: data}
 	a.throttle = settings.LoadThrottle()
 	a.settingsPage = settings.New(a, a.signOut)
+	a.settingsPage.SetCheckUpdate(a.checkUpdateManually)
 	a.set = a.settingsPage.Settings()
 	a.aac = aac.New(a)
 	a.card = card.New(a)
@@ -159,6 +161,9 @@ func (a *app) signedIn(acc *account.Account) {
 // 电费, 考试安排, 课程表 pages read the first time they open; the other pages are read at
 // sign-in. Leaving the settings page forgets the mail password it showed.
 func (a *app) openPage(p host.Page) {
+	if name := telemetryScreen(p); name != "" {
+		analytics.Track("screen_view", map[string]string{"screen": name})
+	}
 	a.page = p
 	if p == host.PagePlan && !a.plan.Snapshot().Info.Loaded() {
 		a.plan.Load(a.plan.Snapshot().PlanID)
@@ -193,10 +198,45 @@ func (a *app) openPage(p host.Page) {
 	}
 }
 
+// telemetryScreen is the screen_view label of a page. Pages the server has no label
+// for are not reported.
+func telemetryScreen(p host.Page) string {
+	switch p {
+	case host.PageHome:
+		return "首页"
+	case host.PageAAC:
+		return "爱安财"
+	case host.PageLabor:
+		return "劳动俱乐部"
+	case host.PagePlan:
+		return "培养方案"
+	case host.PageCard:
+		return "一卡通"
+	case host.PageRepair:
+		return "零星维修"
+	case host.PageElectricity:
+		return "电费查询"
+	case host.PageExam:
+		return "考试安排"
+	case host.PageTimetable:
+		return "课表查询"
+	case host.PageScores:
+		return "成绩查询"
+	case host.PageCompetition:
+		return "竞赛信息"
+	case host.PageEvaluation:
+		return "自动教师评价"
+	case host.PageSettings:
+		return "设置"
+	}
+	return ""
+}
+
 // signOut ends the session. The settings page has already forgotten the remembered
 // password and saved the settings; here the account is dropped and every page's data
 // goes with it.
 func (a *app) signOut() {
+	analytics.ClearUser()
 	a.acc = nil
 	a.data.acc.Store(nil)
 	a.home.Reset()

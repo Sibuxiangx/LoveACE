@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/Sibuxiangx/loveace-desktop/internal/analytics"
 	"github.com/Sibuxiangx/loveace-desktop/smartui"
 	"github.com/egoist/mygo"
 )
@@ -26,5 +27,6 @@ func (a *app) openSmartWindow() {
 		MinHeight: 640,
 		Maximized: true,
 	})
+	analytics.Track("feature_action", map[string]string{"feature": "智能排课", "action": "open"})
 	a.smartWin.OnClosed(func() { a.smartWin = nil })
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/Sibuxiangx/loveace-desktop/internal/analytics"
 	"github.com/Sibuxiangx/loveace-desktop/internal/design"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -12,6 +13,8 @@ func Run() error {
 	data := new(SmartData)
 	mygo.Bind(data)
 	mygo.App.WhenReady(func() {
+		analytics.Start()
+		analytics.Track("app_start", map[string]string{"launch_source": "launcher"})
 		a := newApp(data)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "彩带小工具",
@@ -32,6 +35,7 @@ func Run() error {
 			Content:  ui.View(a.view),
 		})
 		a.watchFocus()
+		a.startUpdateCheck()
 		a.login.AutoSignIn()
 	})
 	return mygo.App.Run()

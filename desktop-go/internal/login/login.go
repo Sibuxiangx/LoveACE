@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Sibuxiangx/loveace-desktop/internal/account"
+	"github.com/Sibuxiangx/loveace-desktop/internal/analytics"
 	"github.com/Sibuxiangx/loveace-desktop/internal/design"
 	"github.com/Sibuxiangx/loveace-desktop/internal/host"
 	"github.com/Sibuxiangx/loveace-desktop/internal/settings"
@@ -24,6 +25,10 @@ const (
 	cardWidth  = 360 // the sign-in card on the right
 	fieldWidth = 296 // inside the card's padding
 )
+
+// telemetryNotice is the note under the sign-in button. Signing in agrees to the
+// anonymous usage statistics, which the sign-in page says in plain words.
+const telemetryNotice = "登录即表示同意上传匿名使用统计（本地随机 ID、学号前四位与加盐哈希、版本和基础设备信息），不会上传密码、完整学号或业务内容。"
 
 var studentID = regexp.MustCompile(`^\d{8}$`)
 
@@ -282,6 +287,7 @@ func (f *Feature) card(c *ui.Context, t *ui.Theme, fill, fillFocus ui.Color) {
 		if fm.status != "" {
 			ui.Text(c, fm.status).FontSize(13).TextColor(t.TextMuted).TextAlign(ui.Center).Width(fieldWidth)
 		}
+		ui.Text(c, telemetryNotice).FontSize(12).TextColor(t.TextMuted).TextAlign(ui.Center).Width(fieldWidth)
 
 		if len(f.snaps) > 0 {
 			open := ui.ButtonBase(c.Key("open-snapshot")).Width(fieldWidth).Height(44).Radius(22).Center()
@@ -408,6 +414,7 @@ func (f *Feature) finishLogin(acc *account.Account, err error) {
 		fm.pending, fm.captcha = acc, image
 		if need.Rejected {
 			fm.status = f.countFailure(acc.ID, "验证码错误")
+			trackFailed(acc.ID, "captcha")
 		}
 	case account.HasCode(err, errs.InvalidCredentials):
 		fm.pending, fm.captcha, fm.code = nil, nil, ""
@@ -488,6 +495,30 @@ func signInMessage(err error) string {
 		return "网络异常或学校系统暂不可用，请稍后再试"
 	default:
 		return "登录失败，请稍后再试"
+	}
+}
+
+// trackFailed records a failed sign-in of id. Like Android, the ID first sets the
+// student fields of the event; only the fixed reason is sent with it.
+func trackFailed(id, reason string) {
+	analytics.SetUser(id)
+	analytics.Track("login_failed", map[string]string{"reason": reason})
+}
+
+// telemetryReason maps a sign-in error to the fixed reason sent with login_failed.
+// The school's own text is never sent.
+func telemetryReason(err error) string {
+	switch {
+	case account.HasCode(err, errs.InvalidCredentials):
+		return "credentials"
+	case account.HasCode(err, errs.MaybeAttacked), account.HasCode(err, errs.Throttled):
+		return "throttled"
+	case account.HasCode(err, errs.PasswordChangeRequired):
+		return "password_change_required"
+	case account.HasCode(err, errs.Network), account.HasCode(err, errs.Timeout), account.HasCode(err, errs.TemporarilyUnavailable):
+		return "network"
+	default:
+		return "other"
 	}
 }
 
