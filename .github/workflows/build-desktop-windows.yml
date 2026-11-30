@@ -75,6 +75,27 @@ jobs:
           go-version-file: desktop-go/go.mod
           cache-dependency-path: desktop-go/go.sum
 
+      - name: Set build configuration
+        shell: pwsh
+        env:
+          ANALYTICS_API_KEY: ${{ secrets.ANALYTICS_API_KEY }}
+          ANALYTICS_SIGNING_SECRET: ${{ secrets.ANALYTICS_SIGNING_SECRET }}
+          ANALYTICS_HASH_SALT: ${{ secrets.ANALYTICS_HASH_SALT }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          APP_BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          # mygo passes MYGO_LDFLAGS to go build. -X sets the variables of
+          # internal/buildinfo (version shown and update check) and internal/analytics.
+          $pkg = 'github.com/Sibuxiangx/loveace-desktop/internal'
+          $flags = @(
+            "-X $pkg/buildinfo.Version=$env:APP_VERSION",
+            "-X $pkg/buildinfo.Build=$env:APP_BUILD",
+            "-X $pkg/analytics.apiKey=$env:ANALYTICS_API_KEY",
+            "-X $pkg/analytics.signingSecret=$env:ANALYTICS_SIGNING_SECRET",
+            "-X $pkg/analytics.hashSalt=$env:ANALYTICS_HASH_SALT"
+          ) -join ' '
+          "MYGO_LDFLAGS=$flags" >> $env:GITHUB_ENV
+
       - name: Build Windows installer
         shell: pwsh
         working-directory: desktop-go
