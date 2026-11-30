@@ -4,6 +4,8 @@
 # skwasm, wimp and webparagraph files or the symbol maps. CI runs this before
 # `go tool mygo build`, and it is the one way dist is produced.
 set -euo pipefail
+# Git Bash on Windows rewrites a leading "/" in arguments to a path, which breaks --base-href.
+export MSYS_NO_PATHCONV=1
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="${1:-$here/dist}"
