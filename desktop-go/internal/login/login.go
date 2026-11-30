@@ -401,6 +401,8 @@ func (f *Feature) finishLogin(acc *account.Account, err error) {
 		password := fm.password
 		f.th.Clear(acc.ID)
 		f.keepCredentials(acc.ID, password)
+		analytics.SetUser(acc.ID)
+		analytics.Track("login_success", nil)
 		*fm = loginForm{}
 		f.onSignedIn(acc)
 	case errors.As(err, &need):
@@ -424,10 +426,12 @@ func (f *Feature) finishLogin(acc *account.Account, err error) {
 			f.st.DropRemembered()
 			f.st.Persist()
 		}
+		trackFailed(acc.ID, "credentials")
 		fm.status = f.countFailure(acc.ID, "学号或密码错误")
 	default:
 		log.Printf("sign-in failed: %v", errs.CodeOf(err))
 		fm.pending, fm.captcha, fm.code = nil, nil, ""
+		trackFailed(acc.ID, telemetryReason(err))
 		fm.status = signInMessage(err)
 	}
 }

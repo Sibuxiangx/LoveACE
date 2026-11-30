@@ -123,7 +123,7 @@ func (p *Page) View(c *ui.Context, t *ui.Theme, s palette.Scheme) {
 
 					section(c, t, "关于", func() {
 						design.ListRow(c, t, "about", design.RowBadge{Shape: design.Cookie12, Icon: design.IconInfo, Fill: t.Accent, Tint: t.AccentText},
-							"彩带小工具", "版本 "+appVersion, nil, nil)
+							"彩带小工具", "版本 "+buildinfo.Version, nil, nil)
 						design.ListRow(c, t, "check-update", design.RowBadge{Shape: design.Flower5, Icon: design.IconRefresh, Fill: t.Accent, Tint: t.AccentText},
 							"检查更新", "检查是否有新版本", nil, func() {
 								if p.checkUpdate != nil {
