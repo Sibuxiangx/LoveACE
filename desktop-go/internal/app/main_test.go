@@ -73,7 +73,7 @@ func scrollRail(tt *ui.Tester, dy float32) {
 // Each signed-in page draws in the default window with no data loaded yet: the cards show
 // their loading state rather than failing.
 func TestSignedInPagesDraw(t *testing.T) {
-	for _, p := range []host.Page{host.PageHome, host.PageAAC, host.PageLabor, host.PagePlan, host.PageTimetable, host.PageExam, host.PageCard, host.PageElectricity, host.PageRepair, host.PagePortal, host.PageSettings} {
+	for _, p := range []host.Page{host.PageHome, host.PageAAC, host.PageLabor, host.PagePlan, host.PageTimetable, host.PageExam, host.PageCard, host.PageElectricity, host.PageRepair, host.PagePortal, host.PageSettings, host.PageScores, host.PageCompetition, host.PageEvaluation, host.PageFreeClassroom, host.PageCourseOffer} {
 		a := newSignedInApp(p)
 		tt := newTester(a)
 		tt.Frame()

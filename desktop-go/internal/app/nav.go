@@ -53,6 +53,11 @@ var navGroups = [][]navDest{
 		{host.PageTimetable, "nav-timetable", "课程表", design.IconSchedule, design.IconSchedule, nil, nil},
 		{host.PagePlan, "nav-plan", "培养方案", design.IconCourse, design.IconCourseFill, nil, nil},
 		{host.PageExam, "nav-exam", "考试安排", design.IconExam, design.IconExam, nil, nil},
+		{host.PageScores, "nav-scores", "学期成绩", design.IconGrade, design.IconGrade, nil, nil},
+		{host.PageCompetition, "nav-competition", "竞赛信息", design.IconPremium, design.IconPremium, nil, nil},
+		{host.PageEvaluation, "nav-evaluation", "自动评教", design.IconTaskAlt, design.IconTaskAlt, nil, nil},
+		{host.PageFreeClassroom, "nav-freeclass", "空闲教室", design.IconWeekView, design.IconWeekView, nil, nil},
+		{host.PageCourseOffer, "nav-courseoffer", "开课查询", design.IconCourse, design.IconCourseFill, nil, nil},
 		{id: "nav-smart", label: "智能排课", icon: design.IconWeekView, selected: design.IconWeekViewFill, launch: (*app).openSmartWindow},
 	},
 	{

@@ -7,6 +7,7 @@ package electricity
 import (
 	"context"
 	"log"
+	"time"
 
 	"github.com/Sibuxiangx/loveace-desktop/internal/host"
 	"github.com/Sibuxiangx/loveace-desktop/internal/read"
@@ -16,6 +17,10 @@ import (
 
 // roomsFile keeps the room each student bound, by student ID.
 const roomsFile = "electricity_rooms.json"
+
+// slowReadTimeout bounds one read of the electricity system. The system answers slowly, so its reads
+// get far longer than the 30 seconds of the school's other systems.
+const slowReadTimeout = 120 * time.Second
 
 // Room is the dormitory room a student bound: the school's room code, and the wording the page
 // shows for it, such as "明德楼 3层 301".
@@ -122,7 +127,7 @@ func (f *Feature) PickBuilding(o isim.Option) {
 		return
 	}
 	gen := f.st.gen
-	host.Start(f.h, acc, func(ctx context.Context, apply func(func())) {
+	host.StartWithin(f.h, acc, slowReadTimeout, func(ctx context.Context, apply func(func())) {
 		got, err := read.Retry(ctx, func(ctx context.Context) ([]isim.Option, error) {
 			return isim.New(acc.Sess).Floors(ctx, o.Code)
 		})
@@ -144,7 +149,7 @@ func (f *Feature) PickFloor(o isim.Option) {
 		return
 	}
 	gen := f.st.gen
-	host.Start(f.h, acc, func(ctx context.Context, apply func(func())) {
+	host.StartWithin(f.h, acc, slowReadTimeout, func(ctx context.Context, apply func(func())) {
 		got, err := read.Retry(ctx, func(ctx context.Context) ([]isim.Option, error) {
 			return isim.New(acc.Sess).Rooms(ctx, o.Code)
 		})
@@ -190,7 +195,7 @@ func (f *Feature) readInfo(room Room, save bool) {
 		return
 	}
 	f.st.reading = true
-	host.Start(f.h, acc, func(ctx context.Context, apply func(func())) {
+	host.StartWithin(f.h, acc, slowReadTimeout, func(ctx context.Context, apply func(func())) {
 		if save {
 			if err := saveRoom(acc.ID, room); err != nil {
 				log.Printf("electricity: save room: %v", err)
@@ -218,7 +223,7 @@ func (f *Feature) loadBuildings() {
 		return
 	}
 	f.st.listing = true
-	host.Start(f.h, acc, func(ctx context.Context, apply func(func())) {
+	host.StartWithin(f.h, acc, slowReadTimeout, func(ctx context.Context, apply func(func())) {
 		got, err := read.Retry(ctx, isim.New(acc.Sess).Buildings)
 		apply(func() {
 			f.st.listing = false

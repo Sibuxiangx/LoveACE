@@ -26,6 +26,11 @@ const (
 	PageTimetable
 	PageSmart
 	PageSettings
+	PageScores
+	PageCompetition
+	PageEvaluation
+	PageFreeClassroom
+	PageCourseOffer
 )
 
 // Host is what a page asks of the app shell. The shell implements it; a page never
@@ -43,19 +48,40 @@ type Host interface {
 // leave its card loading for ever.
 const readTimeout = 30 * time.Second
 
-// Start runs run in the background for acc. Its apply reaches the page on the main
-// thread, and is dropped when the account was signed out or changed during the read.
+// StartWithin runs run in the background for acc, with a read deadline of timeout. It is for a school
+// system that answers slowly. Its apply reaches the page on the main thread, and is dropped when the
+// account was signed out or changed during the read.
+func StartWithin(h Host, acc *account.Account, timeout time.Duration, run func(ctx context.Context, apply func(func()))) {
+	apply := guard(h, acc)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		run(ctx, apply)
+	}()
+}
+
+// Start runs run in the background for acc, bounded by readTimeout. Its apply reaches the page on the
+// main thread, and is dropped when the account was signed out or changed during the read.
 func Start(h Host, acc *account.Account, run func(ctx context.Context, apply func(func()))) {
-	apply := func(fn func()) {
+	StartWithin(h, acc, readTimeout, run)
+}
+
+// StartWrite runs run in the background for acc until ctx ends. It has no read deadline, for a
+// write that waits minutes between its steps; the caller cancels ctx when the work must stop. apply
+// is guarded like Start's.
+func StartWrite(h Host, acc *account.Account, ctx context.Context, run func(ctx context.Context, apply func(func()))) {
+	apply := guard(h, acc)
+	go run(ctx, apply)
+}
+
+// guard is the apply of a background run for acc: fn reaches the main thread only while acc is
+// still the signed-in account.
+func guard(h Host, acc *account.Account) func(func()) {
+	return func(fn func()) {
 		h.Update(func() {
 			if h.Account() == acc {
 				fn()
 			}
 		})
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
-		defer cancel()
-		run(ctx, apply)
-	}()
 }

@@ -6,6 +6,10 @@ github.com/Sibuxiangx/loveace-go v0.0.0-20261110034459-e25a26b3f395 h1:+I3F5nsVn
 github.com/Sibuxiangx/loveace-go v0.0.0-20261110034459-e25a26b3f395/go.mod h1:ZJXIKcbKeobom9jins8U2c37Ka0R15lItUtTC0zyomU=
 github.com/Sibuxiangx/loveace-go v0.0.0-20261116122137-c55cf25e9ca7 h1:/HpjEcrGwYPS5S8P4Gg/hq64COMoWmmGK4wVsxyS3cI=
 github.com/Sibuxiangx/loveace-go v0.0.0-20261116122137-c55cf25e9ca7/go.mod h1:ZJXIKcbKeobom9jins8U2c37Ka0R15lItUtTC0zyomU=
+github.com/Sibuxiangx/loveace-go v0.0.0-20261123084010-db2e558a7bbc h1:yxAdXhwwIvk5xcdh6rHMeVaa4RaUccgnNqYUlitLpsM=
+github.com/Sibuxiangx/loveace-go v0.0.0-20261123084010-db2e558a7bbc/go.mod h1:ZJXIKcbKeobom9jins8U2c37Ka0R15lItUtTC0zyomU=
+github.com/Sibuxiangx/loveace-go v0.0.0-20261123085423-89711d2a0fbb h1:agFQjnFh2LWbNtKbhORte4FPoicHDD4NBEzzLo/64Ys=
+github.com/Sibuxiangx/loveace-go v0.0.0-20261123085423-89711d2a0fbb/go.mod h1:ZJXIKcbKeobom9jins8U2c37Ka0R15lItUtTC0zyomU=
 github.com/andybalholm/cascadia v1.3.4 h1:vM2lgh0Vru9Vwyfm4cQqWP2HHMW0u0+2PAW7Q38Qufg=
 github.com/andybalholm/cascadia v1.3.4/go.mod h1:BLRmbRjpEtNKieZOCCvYj4RqN+KRA41GBe/5O+G93kM=
 github.com/cloudflare/circl v1.6.2 h1:hL7VBpHHKzrV5WTfHCaBsgx/HGbBYlgrwvNXEVDYYsQ=

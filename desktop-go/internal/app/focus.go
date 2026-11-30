@@ -51,6 +51,16 @@ func (a *app) refreshPage() {
 		a.electricity.Load()
 	case host.PageExam:
 		a.exam.Load()
+	case host.PageScores:
+		a.scores.Load()
+	case host.PageCompetition:
+		a.competition.Load()
+	case host.PageEvaluation:
+		a.evaluation.Load()
+	case host.PageFreeClassroom:
+		a.freeclass.Refresh()
+	case host.PageCourseOffer:
+		a.courseoffer.Refresh()
 	case host.PageTimetable:
 		a.timetable.Load()
 	case host.PageLabor:

@@ -9,7 +9,7 @@ require github.com/egoist/mygo v0.9.1
 require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/PuerkitoBio/goquery v1.13.0 // indirect
-	github.com/Sibuxiangx/loveace-go v0.0.0-20261116122137-c55cf25e9ca7 // indirect
+	github.com/Sibuxiangx/loveace-go v0.0.0-20261123085423-89711d2a0fbb // indirect
 	github.com/andybalholm/cascadia v1.3.4 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect

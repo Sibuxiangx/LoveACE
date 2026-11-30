@@ -191,8 +191,9 @@ func ListRow(c *ui.Context, t *ui.Theme, key string, badge RowBadge, title, capt
 			}
 		})
 	}
+	// Every row keeps the padding a clickable row has, so the badges and titles of a list line up.
 	if onClick == nil {
-		body()
+		ui.Column(c).FillWidth().Padding(8, 10).Children(body)
 		return
 	}
 	btn := ui.ButtonBase(c.Key(key)).FillWidth().Radius(20).Padding(8, 10)

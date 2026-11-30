@@ -32,21 +32,24 @@
 - `internal/design`：组件（m3e）、形状、主题、图标（`assets/icons/`）、页面共用的布局常量与辅助函数、应用图标 `AppIcon`。
 - `internal/palette`：配色算法。
 - `internal/xlsx`：导出用的 xlsx 写入，只用标准库，一个工作表（文本为内联字符串，表头加粗并冻结）。
-- 功能包：`internal/aac`（爱安财，含导出）、`internal/card`（一卡通）、`internal/portal`（借阅与门禁）、`internal/repair`（零星维修）、`internal/electricity`（电费）、`internal/exam`（考试安排）、`internal/timetable`（课程表，课程色在 `colors.go`）、`internal/plan`（培养方案）、`internal/labor`（劳动俱乐部）、`internal/home`（首页与时钟）、`internal/settings`（设置存储、登录节流、设置页）、`internal/login`（登录页与登录流程）。
+- 功能包：`internal/aac`（爱安财，含导出）、`internal/card`（一卡通）、`internal/portal`（借阅与门禁）、`internal/repair`（零星维修）、`internal/electricity`（电费）、`internal/exam`（考试安排）、`internal/scores`（学期成绩）、`internal/competition`（竞赛信息）、`internal/evaluation`（自动教师评价，写操作）、`internal/timetable`（课程表，课程色在 `colors.go`）、`internal/plan`（培养方案）、`internal/labor`（劳动俱乐部）、`internal/home`（首页与时钟）、`internal/settings`（设置存储、登录节流、设置页）、`internal/login`（登录页与登录流程）。
+- 空闲教室与开课查询：`internal/freeclass`（空闲教室，读取经 `jwc.FreeClassroom*`，合并与停用判定在客户端）、`internal/courseoffer`（开课查询，筛选由学校完成）。
 - `smartui/`：智能排课网页。`embed.go` 嵌入 `dist/`；`app/` 是 Flutter 源码（从旧 `desktop/lib` 剥离）；`dist/` 是构建产物，不手改。
 - `assets/`：字体（MiSans）、应用图标。
 
 ## 读取学校数据
 
 - 所有读取用 `host.Start(f.h, acc, func(ctx, apply) { ... })`（`internal/host`）。
+- 读取慢的学校系统用 `host.StartWithin(f.h, acc, timeout, func(ctx, apply) { ... })` 指定超时：电费的读取是 120 秒；其它读取经 `host.Start` 是 30 秒。
   `apply` 里的改动回到主线程，账号变了（登出、换号）会被丢弃。
 - 劳动俱乐部的读取一个接一个做（进度、已报名、添加活动、每个已报名活动的详情与签到），每个结果单独 `apply`。添加活动只在已报名列表成功时读取，否则会把已报名的活动也列进来。
 - 报名是写操作：与读取一样经 `host.Start`，但不经 `read.Retry`，只发一次，失败不重试。报修提交（`internal/repair`）同理，并且先确认再发；报修图片上传也是写操作，同样只发一次。
-- 账号会话开启写权限（`account.NewAccount` 用 `session.NewWithConfig` 并设 `AllowWrites`）。写操作只由界面上用户的按钮触发：报修提交与图片上传、劳动俱乐部报名。
+- 账号会话开启写权限（`account.NewAccount` 用 `session.NewWithConfig` 并设 `AllowWrites`）。写操作只由界面上用户的按钮触发：报修提交与图片上传、劳动俱乐部报名、自动教师评价。
+- 自动教师评价的批次是长时间写操作：经 `host.StartWrite`（没有读取超时），由 `core/teachereval` 引擎执行，页面的停止按钮与退出登录取消它。进度通过引擎的 `Observer` 回到主线程，批次的结果不会落到另一账号。
 - 导出是本地写文件，不是学校写操作：导出按钮先弹保存窗口（`mygo.Dialog.Save`，在后台 goroutine 里），选定后用 `internal/xlsx` 写出，文件权限 0600，不经 `host.Start`，也不经 `read.Retry`。导出的数据取自页面已读到的状态，不另发请求。
 - 读取分开做：一块失败，不影响别的块。不要把两块放进同一个 `apply`。
 - 首页的读取计数用 `home` 包 `State` 的 `Pending`，最后一个结束时写 `Stamp`。
-- 页面何时读：登录时读首页、爱安财、一卡通；培养方案、借阅门禁、零星维修、电费、考试安排在第一次打开时读（`app.openPage`）。页头的刷新只读当前页，首页的刷新同时读一卡通余额（`home.Refresh`）。
+- 页面何时读：登录时读首页、爱安财、一卡通；培养方案、借阅门禁、零星维修、电费、考试安排、学期成绩、竞赛信息、自动评教、空闲教室、开课查询在第一次打开时读（`app.openPage`）。页头的刷新只读当前页，首页的刷新同时读一卡通余额（`home.Refresh`）。
 - 学校读取都经 `read.Retry` 包住：可修复的错误（如网络、超时、页面解析失败）间隔 2 秒、5 秒重试，凭据、取消类错误不重试（见 `internal/read` 的 `neverRetried`）。最终失败时写一行错误码日志，不写消息。
 - 错误文案用 `read.ErrText`，不要自己写新的错误判断。
 - 学校接口能用 `loveace-go` 的服务就用它，不自己发请求。拿不到的字段，
