@@ -3,14 +3,12 @@ package settings
 import (
 	"slices"
 
+	"github.com/Sibuxiangx/loveace-desktop/internal/buildinfo"
 	"github.com/Sibuxiangx/loveace-desktop/internal/design"
 	"github.com/Sibuxiangx/loveace-desktop/internal/host"
 	"github.com/Sibuxiangx/loveace-desktop/internal/palette"
 	"github.com/egoist/mygo/ui"
 )
-
-// appVersion is the version the about row shows. It matches mygo.json.
-const appVersion = "0.1.0"
 
 // darkModes are the choices of the dark mode, in the order of the segments.
 var darkModes = []string{DarkSystem, DarkLight, DarkDark}
