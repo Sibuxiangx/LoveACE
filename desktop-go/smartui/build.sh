@@ -9,7 +9,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="${1:-$here/dist}"
 
 cd "$here/app"
-flutter pub get --enforce-lockfile
+flutter pub get
 flutter build web --release --base-href / --pwa-strategy=none --no-web-resources-cdn
 
 rm -rf "$out"
