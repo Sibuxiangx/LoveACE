@@ -1,6 +1,9 @@
 {
   "name": "彩带小工具",
   "identifier": "cn.linota.loveace.mygo",
-  "version": "0.1.0",
+  "version": "2.0.0",
+  "windows": {
+    "installerInclude": "installer/legacy-inno.nsh"
+  },
   "out": "build"
 }

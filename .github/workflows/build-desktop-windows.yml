@@ -18,11 +18,6 @@ on:
         required: false
         default: ""
         type: string
-      force:
-        description: Force OTA update
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   build:
@@ -31,91 +26,68 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
       artifact_name: ${{ steps.version.outputs.artifact_name }}
-    defaults:
-      run:
-        working-directory: desktop
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.2'
-          channel: stable
-          cache: true
-
       - name: Read desktop version
         id: version
         shell: pwsh
+        working-directory: desktop-go
         run: |
-          $content = Get-Content pubspec.yaml -Raw
-          if ($content -notmatch '(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)') {
-            throw 'Cannot read version from desktop/pubspec.yaml'
+          $config = Get-Content mygo.json -Raw | ConvertFrom-Json
+          $version = [string]$config.version
+          if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+            throw "Cannot read x.y.z from desktop-go/mygo.json: $version"
           }
-          $version = $Matches[1]
-          $build = $Matches[2]
+          $major = [int]$Matches[1]
+          $minor = [int]$Matches[2]
+          $patch = [int]$Matches[3]
+          if ($minor -gt 99 -or $patch -gt 99) {
+            throw 'minor and patch must be below 100 for the build number'
+          }
+          # The old Flutter client offers an update only when the release build
+          # is above its own build 25, so the build grows with the version.
+          $build = $major * 10000 + $minor * 100 + $patch
+          if ($build -le 25) {
+            throw "Build $build does not replace the old Flutter client (build 25)"
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
           "build=$build" >> $env:GITHUB_OUTPUT
           "artifact_name=loveace-windows-$version-$build" >> $env:GITHUB_OUTPUT
           "Desktop version: $version ($build)"
 
-      - name: Get dependencies
-        run: flutter pub get
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
 
-      - name: Analyze desktop project
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Build smart schedule web app
+        shell: bash
+        run: desktop-go/smartui/build.sh
 
-      - name: Build Windows release
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop-go/go.mod
+          cache-dependency-path: desktop-go/go.sum
+
+      - name: Build Windows installer
         shell: pwsh
+        working-directory: desktop-go
         env:
-          ANALYTICS_API_KEY: ${{ secrets.ANALYTICS_API_KEY }}
-          ANALYTICS_SIGNING_SECRET: ${{ secrets.ANALYTICS_SIGNING_SECRET }}
-          ANALYTICS_HASH_SALT: ${{ secrets.ANALYTICS_HASH_SALT }}
-        run: >
-          flutter build windows --release
-          --dart-define=ANALYTICS_ENDPOINT=https://analyst-api.linota.cn/v1/events
-          --dart-define=ANALYTICS_API_KEY=$env:ANALYTICS_API_KEY
-          --dart-define=ANALYTICS_SIGNING_SECRET=$env:ANALYTICS_SIGNING_SECRET
-          --dart-define=ANALYTICS_HASH_SALT=$env:ANALYTICS_HASH_SALT
-
-      - name: Install Inno Setup
-        shell: pwsh
-        run: |
-          choco install innosetup --yes --no-progress
-
-          $innoPath = 'C:\Program Files (x86)\Inno Setup 6'
-          "$innoPath" >> $env:GITHUB_PATH
-
-          $langUrl = 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/ChineseSimplified.isl'
-          $langPath = "$innoPath\Languages\ChineseSimplified.isl"
-          Invoke-WebRequest -Uri $langUrl -OutFile $langPath
-
-      - name: Download VC++ Redistributable
-        shell: pwsh
-        run: |
-          $vcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
-          $vcRedistPath = '${{ github.workspace }}\desktop\build\windows\x64\runner\Release\vc_redist.x64.exe'
-          Invoke-WebRequest -Uri $vcRedistUrl -OutFile $vcRedistPath
-
-      - name: Create installer
-        shell: pwsh
-        env:
-          APP_VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          $buildDir = '${{ github.workspace }}\desktop\build\windows\x64\runner\Release'
-          $outputDir = '${{ github.workspace }}\desktop\installer'
-          New-Item -ItemType Directory -Force -Path $outputDir
-          $env:BUILD_DIR = $buildDir
-          $env:OUTPUT_DIR = $outputDir
-          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' /DAPP_VERSION="$env:APP_VERSION" /DBUILD_DIR="$buildDir" /DOUTPUT_DIR="$outputDir" 'windows\inno-ci.iss'
+          CGO_ENABLED: '0'
+        run: go tool mygo build -platform windows/amd64
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v5
         with:
           name: ${{ steps.version.outputs.artifact_name }}
-          path: desktop/installer/loveace-${{ steps.version.outputs.version }}-setup.exe
+          path: desktop-go/build/windows-amd64/*-setup-*.exe
+          if-no-files-found: error
 
       - name: Confirm dry run
         run: |
@@ -152,13 +124,19 @@ jobs:
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_REGION: ${{ secrets.S3_REGION }}
           CDN_BASE_URL: https://release.loveace.top
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          CONTENT: ${{ inputs.content }}
+          CHANGELOG: ${{ inputs.changelog }}
         run: |
+          installer=$(ls "$GITHUB_WORKSPACE"/installer/*-setup-*.exe)
+          test "$(echo "$installer" | wc -l)" -eq 1
           uv run python cli.py release \
-            --version "${{ needs.build.outputs.version }}" \
-            --build "${{ needs.build.outputs.build }}" \
             --platform windows \
-            --file "../../installer/loveace-${{ needs.build.outputs.version }}-setup.exe" \
-            --content "${{ inputs.content }}" \
-            --changelog "${{ inputs.changelog }}" \
-            ${{ inputs.force && '--force' || '' }}
+            --version "$VERSION" \
+            --build "$BUILD" \
+            --file "$installer" \
+            --arch amd64 \
+            --content "$CONTENT" \
+            --changelog "$CHANGELOG"
         working-directory: utils/manifest_v2
