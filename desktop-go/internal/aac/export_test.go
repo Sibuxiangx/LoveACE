@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -96,7 +97,9 @@ func TestWriteWorkbookWritesAZipWithTheSheet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows keeps no owner-only mode in a file's permission bits, so the check is for the other
+	// systems. The file is still written with the same call there.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("file mode %v, want owner-only 0600", info.Mode().Perm())
 	}
 }
