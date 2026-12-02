@@ -41,7 +41,7 @@
 - If the user asks for TestFlight, ask how to bump version/build first; default to keeping `MARKETING_VERSION` and incrementing `CURRENT_PROJECT_VERSION` for both app and widget.
 - Verify/update all four `CURRENT_PROJECT_VERSION` entries in `loveaceios.xcodeproj/project.pbxproj` before archiving.
 - `ExportOptions.plist` is configured for App Store Connect upload: `method=app-store-connect`, `destination=upload`, team `2PYK4BY5P6`, automatic signing, symbols on.
-- Archive/upload from repo root:
+- Archive/upload from `ios/` (the project and `ExportOptions.plist` live there; from the repo root `xcodebuild` fails with `'loveaceios.xcodeproj' does not exist`):
   ```sh
   mkdir -p build/TestFlight
   ARCHIVE_PATH="build/TestFlight/loveaceios-$(date +%Y%m%d-%H%M%S).xcarchive"
@@ -49,9 +49,10 @@
   xcodebuild -exportArchive -archivePath "$ARCHIVE_PATH" -exportOptionsPlist ExportOptions.plist -exportPath "build/TestFlight/export-$(date +%Y%m%d-%H%M%S)" -allowProvisioningUpdates
   ```
 - If upload fails with `Failed to Use Accounts`, the local Xcode App Store Connect login likely expired; ask the user to re-login in Xcode Settings > Accounts, then retry the same archive.
+- Upload is not publish. After a TestFlight upload, do not dispatch `ios-testflight-manifest.yml` and do not chain it from a watcher or background job. Dispatch it only after the user explicitly says to publish.
 
 ## CI (TestFlight)
-- `.github/workflows/ios-testflight.yml` is `workflow_dispatch` with `dry_run` (default `true`: archive, sign, upload artifact, no TestFlight upload). Trigger a real upload with `gh workflow run ios-testflight.yml -R Sibuxiangx/LoveACE --ref main -f dry_run=false`.
+- `.github/workflows/ios-testflight.yml` is `workflow_dispatch` with `dry_run` (default `true`: archive, sign, upload artifact, no TestFlight upload). Trigger a real upload with `gh workflow run ios-testflight.yml -R Sibuxiangx/LoveACE --ref main -f dry_run=false`. The run builds `origin/main`, so commit and push first. Stop a run with `gh run cancel <id> -R Sibuxiangx/LoveACE`.
 - Signing uses a pinned `Apple Distribution` `.p12` stored in GitHub Secrets (`IOS_DIST_CERTIFICATE_BASE64`, `IOS_DIST_CERTIFICATE_PASSWORD`), imported into a temporary runner keychain. The workflow matches the certificate by serial number via App Store Connect API, reuses (or creates once) the two `IOS_APP_STORE` profiles (`LoveACE CI AppStore App` and `LoveACE CI AppStore Widget`), and patches the runner-local `project.pbxproj` Release configs to Manual signing so CI never creates new certificates (no Development or Distribution cert leaks). Local Xcode stays `Automatic`. When the pinned certificate expires (annually), replace the two Secrets with a new `.p12` — no workflow code change needed.
 
 ## Pre-login notice
@@ -61,10 +62,9 @@
 ## TestFlight update prompt
 - `Service/IOSUpdateService.swift` reads `loveace/manifest_v2_ios_testflight.json` (not `manifest_v2.json`, so old clients never decode the new file) from `loveace.linota.cn`, then `release.loveace.top`. The alert shows only when `enabled`, `schema_version == 1`, `build` > `CFBundleVersion`, and the user has not tapped 「稍后」 for that build.
 - The alert is a `.background` view on `ContentView` (separate from the announcement `.alert`) and is suppressed while an announcement is showing. Only builds that contain this code show it.
-- Source of truth: `utils/manifest_v2/ios_testflight.json`. Update `version`/`build`/`changelog` with each TestFlight upload, then run `.github/workflows/ios-testflight-manifest.yml` with `dry_run=false`. Publish is idempotent (unchanged content is skipped).
+- Source of truth: `utils/manifest_v2/ios_testflight.json`. Update `version`/`build`/`changelog` with each TestFlight upload. Publish with `.github/workflows/ios-testflight-manifest.yml` and `dry_run=false` only after the user says to publish; the upload itself never publishes. Publish is idempotent (unchanged content is skipped). Rollback: restore the previous content on `main` and publish again, after the user agrees.
 - Settings → 关于 → 检查更新 calls `IOSUpdateService.check()`. It ignores 「稍后」 and reports one of: up to date, available (with 前往 TestFlight), or failed. The launch prompt uses `fetchPromptUpdate()`, which applies the 「稍后」 filter.
-- Current state: `CURRENT_PROJECT_VERSION` is 20 on `main`, uploaded to TestFlight from `c33236b`. Build 19 (`2db90ee`) is on TestFlight without the prompt code. Bump again only when the user asks.
-- `utils/manifest_v2/ios_testflight.json` is published with `build: 20` and the real build 20 changelog. Set `build` and `changelog` again with the next TestFlight upload.
+- The file on `main` is what was last published. Its `build` must match the build just uploaded. Bump again only when the user asks.
 - AAC (第二课堂) graduation rows: `AACGraduationStats` in `ViewModel/AACViewModel.swift` mirrors Android. 社会实践 takes 三下乡/社会实践 items under the 劳动实践 category; 劳动实践 sums that category's total. Category names come from the school, so a rename there breaks these rows.
 
 ## Login captcha and cooldown
