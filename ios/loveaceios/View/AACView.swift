@@ -325,6 +325,11 @@ struct CategoryDetailContent: View {
                             Text(item.title)
                                 .font(.subheadline)
                                 .lineLimit(3)
+                            if !item.typeName.isEmpty {
+                                Text(item.typeName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             Text(item.addTime)
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)

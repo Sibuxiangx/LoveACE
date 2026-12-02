@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "version": "1.1",
-  "build": 21,
+  "build": 22,
   "testflight_url": "https://testflight.apple.com/join/V2KrVbYZ",
   "title": "发现新版本",
-  "changelog": "彩带小工具 1.1（21）：学期校历切换至 manifest v2 数据源；设置页新增「灵动岛」独立开关，关闭后将不再自动开启灵动岛。"
+  "changelog": "彩带小工具 1.1（22）：爱安财劳动实践明细新增每条记录的小分类显示。"
 }
