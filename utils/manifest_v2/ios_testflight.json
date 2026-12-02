@@ -4,5 +4,5 @@
   "build": 22,
   "testflight_url": "https://testflight.apple.com/join/V2KrVbYZ",
   "title": "发现新版本",
-  "changelog": "彩带小工具 1.1（22）：爱安财劳动实践明细新增每条记录的小分类显示。"
+  "changelog": "彩带小工具 1.1（22）：爱安财劳动实践明细新增每条记录的小分类显示；修复宿舍电费选择房间后停留在选房页的问题。"
 }
