@@ -114,6 +114,36 @@ actor PortalService {
         return ConsumptionPage(records: records, total: result.total)
     }
 
+    func loadOneStopFormName() async throws -> String {
+        do {
+            _ = try await ensureSession()
+            guard let client = await connection.simpleClient else {
+                throw ServiceError.sessionExpired
+            }
+
+            let (data, response) = try await client.post(
+                Self.apiURL("/api/workflow/reqform/loadForm"),
+                formData: ["iscreate": "1", "workflowid": "4025"],
+                headers: await apiHeaders()
+            )
+
+            if response.statusCode == 401 { throw ServiceError.sessionExpired }
+            guard response.statusCode == 200 else {
+                throw ServiceError.parseError("加载问题上报表单失败（HTTP \(response.statusCode)）")
+            }
+
+            let json = try Self.parseObject(data)
+            guard let params = json["params"] as? [String: Any],
+                  let name = params["workflowname"] as? String else {
+                throw ServiceError.parseError("门户响应缺少流程名称")
+            }
+            return name
+        } catch ServiceError.sessionExpired {
+            hrmResourceID = nil
+            throw ServiceError.sessionExpired
+        }
+    }
+
     func borrowing() async throws -> (current: [BorrowRecord], history: [BorrowRecord]) {
         let currentTable = try await fetchTable(Cube.borrowCurrent)
         let historyTable = try await fetchTable(Cube.borrowHistory)
