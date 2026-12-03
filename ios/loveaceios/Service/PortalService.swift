@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 import os
 
 private let logger = Logger(subsystem: "tech.loveace.loveaceios", category: "PortalService")
@@ -112,6 +113,210 @@ actor PortalService {
             )
         }
         return ConsumptionPage(records: records, total: result.total)
+    }
+
+            struct OneStopForm: Sendable {
+        let name: String
+        let responseData: Data
+    }
+
+    enum OneStopSubmissionResult: Sendable {
+        case submitted(requestID: String)
+        case rejected(message: String)
+        case unconfirmed
+    }
+
+    func loadOneStopForm() async throws -> OneStopForm {
+        do {
+            _ = try await ensureSession()
+            guard let client = await connection.simpleClient else {
+                throw ServiceError.sessionExpired
+            }
+
+            let (data, response) = try await client.post(
+                Self.apiURL("/api/workflow/reqform/loadForm"),
+                formData: ["iscreate": "1", "workflowid": "4025"],
+                headers: await apiHeaders()
+            )
+
+            if response.statusCode == 401 {
+                throw ServiceError.sessionExpired
+            }
+            guard response.statusCode == 200 else {
+                throw ServiceError.parseError("加载问题上报表单失败（HTTP \(response.statusCode)）")
+            }
+
+            let json = try Self.parseObject(data)
+            guard let params = json["params"] as? [String: Any],
+                  let name = params["workflowname"] as? String else {
+                throw ServiceError.parseError("门户响应缺少流程名称")
+            }
+            guard let submitParams = json["submitParams"] as? [String: Any],
+                  !submitParams.isEmpty else {
+                throw ServiceError.parseError("门户响应缺少提交参数，请重新打开表单")
+            }
+
+            return OneStopForm(name: name, responseData: data)
+        } catch ServiceError.sessionExpired {
+            hrmResourceID = nil
+            throw ServiceError.sessionExpired
+        }
+    }
+
+    func submitOneStopReport(
+        form: OneStopForm, contact: String, title: String, description: String
+    ) async throws -> OneStopSubmissionResult {
+        let formJSON = try Self.parseObject(form.responseData)
+        guard let common = formJSON["params"] as? [String: Any],
+              let submit = formJSON["submitParams"] as? [String: Any],
+              let initial = formJSON["maindata"] as? [String: [String: Any]],
+              jsonText(common["requestid"]) == "-1",
+              jsonInt(common["openDataVerify"]) == 0,
+              jsonInt(common["selectNextFlow"]) == 0,
+              jsonInt(common["needconfirm"]) == 0,
+              jsonInt(common["isFree"]) == 0,
+              jsonInt(formJSON["detailNum"]) == 0 else {
+            throw ServiceError.parseError("当前上报流程需要在学校网页中完成")
+        }
+
+        let input = [
+            "field12978": contact.trimmingCharacters(in: .whitespacesAndNewlines),
+            "field12974": title.trimmingCharacters(in: .whitespacesAndNewlines),
+            "field12976": description.trimmingCharacters(in: .whitespacesAndNewlines)
+        ]
+        guard input.values.allSatisfy({ !$0.isEmpty }) else {
+            throw ServiceError.parseError("请填写联系方式、问题标题和问题描述")
+        }
+
+        var linkageBody = [
+            "triSource": "2", "showAI": "1", "linkageid": "114544,114545",
+            "triFieldid_114544": "12967", "triFieldid_114545": "12966",
+            "rowIndexStr_114544": "-1", "rowIndexStr_114545": "-1",
+            "triTableMark_114544": "main", "triTableMark_114545": "main"
+        ]
+        for key in ["requestid", "workflowid", "nodeid", "formid", "isbill", "linkageUUID",
+                    "wfTestStr", "f_weaver_belongto_userid", "f_weaver_belongto_usertype"] {
+            linkageBody[key] = Self.oneStopParameter(common[key])
+        }
+        guard let date = jsonText(initial["field12967"]?["value"]),
+              let creator = jsonText(initial["field12966"]?["value"]),
+              jsonText(common["linkageUUID"]) != nil else {
+            throw ServiceError.parseError("学校表单缺少联动信息，请重新打开页面")
+        }
+        linkageBody["field12967"] = date
+        linkageBody["field12966"] = creator
+
+        guard let client = await connection.simpleClient else {
+            throw ServiceError.sessionExpired
+        }
+        let headers = await apiHeaders()
+        let (linkageData, linkageResponse) = try await client.post(
+            Self.apiURL("/api/workflow/linkage/reqDataInputResult"),
+            formData: linkageBody,
+            headers: headers
+        )
+        if linkageResponse.statusCode == 401 {
+            hrmResourceID = nil
+            throw ServiceError.sessionExpired
+        }
+        guard linkageResponse.statusCode == 200 else {
+            throw ServiceError.parseError("读取学校表单联动信息失败，反馈尚未提交")
+        }
+
+        let linkage = try Self.parseObject(linkageData)
+        let firstAssignment = linkage["assignInfo_114544"] as? [String: Any]
+        let secondAssignment = linkage["assignInfo_114545"] as? [String: Any]
+        guard let firstChanges = firstAssignment?["changeValue"] as? [String: [String: Any]],
+              let secondChanges = secondAssignment?["changeValue"] as? [String: [String: Any]],
+              jsonText(firstChanges["field306578"]?["value"]) != nil,
+              jsonText(secondChanges["field12968"]?["value"]) != nil else {
+            throw ServiceError.parseError("学校未返回学工号或值班人员，反馈尚未提交")
+        }
+        let fields = initial.merging(firstChanges) { _, new in new }
+            .merging(secondChanges) { _, new in new }
+        let body = Self.makeOneStopSubmissionBody(
+            common: common, submit: submit, fields: fields, input: input
+        )
+
+        do {
+            let (data, response) = try await client.post(
+                Self.apiURL("/api/workflow/reqform/requestOperation"),
+                formData: body,
+                headers: headers
+            )
+            guard response.statusCode == 200 else { return .unconfirmed }
+            return Self.oneStopSubmissionResult(data)
+        } catch {
+            return .unconfirmed
+        }
+    }
+
+    private static func makeOneStopSubmissionBody(
+        common: [String: Any], submit: [String: Any],
+        fields: [String: [String: Any]], input: [String: String]
+    ) -> [String: String] {
+        let systemNames = ["field-1": "requestname", "field-2": "requestlevel",
+                           "field-3": "messageType", "field-5": "chatsType"]
+        var values = fields.compactMapValues { oneStopParameter($0["value"]) }
+        values.merge(input) { _, new in new }
+
+        var body = submit.compactMapValues { oneStopParameter($0) }
+        for (field, value) in values {
+            body[systemNames[field] ?? field] = value
+        }
+        for key in ["signatureAttributesStr", "signatureSecretKey", "wfTestStr",
+                    "f_weaver_belongto_userid", "f_weaver_belongto_usertype",
+                    "selectNextFlow", "openDataVerify"] where common[key] != nil {
+            body[key] = oneStopParameter(common[key])
+        }
+        body["actiontype"] = "requestOperation"
+        body["src"] = "submit"
+        body["needwfback"] = "1"
+        body["remark"] = body["remark"] ?? ""
+        body["remarkquote"] = body["remark"]
+                let editedFields = ["field12978", "field12974", "field12976"].filter { key in
+            guard let newValue = input[key] else { return false }
+            return newValue != (oneStopParameter(fields[key]?["value"]) ?? "")
+        }
+        body["existChangeRange"] = editedFields.joined(separator: ",")
+        body["verifyRequiredRange"] = "field-9999,field12978,field12974,field12976,"
+        body["field-10"] = ""
+        body["field306578groupnum"] = "0"
+        body["field12975groupnum"] = "0"
+        body["mainFieldUnEmptyCount"] = String(values.filter { key, value in
+            (Int(key.dropFirst(5)) ?? 0) > 0 && !value.isEmpty
+        }.count)
+        body["detailFieldUnEmptyCount"] = "0"
+        return body
+    }
+
+    private static func oneStopParameter(_ value: Any?) -> String? {
+        if let text = value as? String { return text }
+        if let number = value as? NSNumber {
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                return number.boolValue ? "true" : "false"
+            }
+            return number.stringValue
+        }
+        return nil
+    }
+
+    private static func oneStopSubmissionResult(_ data: Data) -> OneStopSubmissionResult {
+        guard let json = try? parseObject(data),
+              let result = json["data"] as? [String: Any] else {
+            return .unconfirmed
+        }
+        if result["type"] as? String == "SUCCESS",
+           let info = result["resultInfo"] as? [String: Any],
+           let id = jsonInt(info["requestid"]), id > 0 {
+            return .submitted(requestID: String(id))
+        }
+        if result["type"] as? String == "FAILD" {
+            let info = result["messageInfo"] as? [String: Any]
+            let message = jsonText(info?["title"]) ?? jsonText(json["errorInfo"])
+            return .rejected(message: message ?? "学校未受理这条反馈，请检查内容")
+        }
+        return .unconfirmed
     }
 
     func borrowing() async throws -> (current: [BorrowRecord], history: [BorrowRecord]) {
