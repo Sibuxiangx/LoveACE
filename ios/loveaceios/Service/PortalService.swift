@@ -114,7 +114,12 @@ actor PortalService {
         return ConsumptionPage(records: records, total: result.total)
     }
 
-    func loadOneStopFormName() async throws -> String {
+        struct OneStopForm: Sendable {
+        let name: String
+        let submitParametersJSON: Data
+    }
+
+    func loadOneStopForm() async throws -> OneStopForm {
         do {
             _ = try await ensureSession()
             guard let client = await connection.simpleClient else {
@@ -127,7 +132,9 @@ actor PortalService {
                 headers: await apiHeaders()
             )
 
-            if response.statusCode == 401 { throw ServiceError.sessionExpired }
+            if response.statusCode == 401 {
+                throw ServiceError.sessionExpired
+            }
             guard response.statusCode == 200 else {
                 throw ServiceError.parseError("加载问题上报表单失败（HTTP \(response.statusCode)）")
             }
@@ -137,7 +144,15 @@ actor PortalService {
                   let name = params["workflowname"] as? String else {
                 throw ServiceError.parseError("门户响应缺少流程名称")
             }
-            return name
+            guard let submitParams = json["submitParams"] as? [String: Any],
+                  !submitParams.isEmpty else {
+                throw ServiceError.parseError("门户响应缺少提交参数，请重新打开表单")
+            }
+
+            return OneStopForm(
+                name: name,
+                submitParametersJSON: try JSONSerialization.data(withJSONObject: submitParams)
+            )
         } catch ServiceError.sessionExpired {
             hrmResourceID = nil
             throw ServiceError.sessionExpired
