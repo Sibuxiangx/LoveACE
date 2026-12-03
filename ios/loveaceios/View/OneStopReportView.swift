@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct OneStopReportView: View {
     @Environment(AuthViewModel.self) private var authVM
         @State private var formStatus = "正在连接学校门户…"
+        @State private var loadedForm: PortalService.OneStopForm?
         @State private var title = ""
         @State private var contact = ""
         @State private var isChoosingFile = false
@@ -40,19 +41,23 @@ struct OneStopReportView: View {
                 } 
             }
             .navigationTitle("问题上报")
-            .task {
-    guard let portal = authVM.portalService else {
-        formStatus = "请先登录校园账号"
-        return
-    }
+                        .task {
+                loadedForm = nil
+                formStatus = "正在连接学校门户…"
 
-    do {
-        let name = try await portal.loadOneStopFormName()
-        formStatus = "已连接：\(name)"
-    } catch {
-        formStatus = PortalErrorMessage.text(for: error)
-    }
-}
+                guard let portal = authVM.portalService else {
+                    formStatus = "请先登录校园账号"
+                    return
+                }
+
+                do {
+                    let form = try await portal.loadOneStopForm()
+                    loadedForm = form
+                    formStatus = "已连接：\(form.name)"
+                } catch {
+                    formStatus = PortalErrorMessage.text(for: error)
+                }
+            }
                 .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.data]) { result in
                     switch result {
                         case .success(let url):
