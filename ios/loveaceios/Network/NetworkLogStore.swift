@@ -62,7 +62,12 @@ enum NetworkLogRedactor {
     ]
 
     /// 响应正文含明文凭据的接口：不写入网络日志正文，只记录字节数
-    nonisolated static let bodyOmittedPathSuffixes = ["/api/ec/dev/table/datas", "/api/workflow/reqform/loadForm"]
+        nonisolated static let bodyOmittedPathSuffixes = [
+        "/api/ec/dev/table/datas",
+        "/api/workflow/reqform/loadForm",
+        "/api/workflow/linkage/reqDataInputResult",
+        "/api/workflow/reqform/requestOperation"
+    ]
 
     nonisolated static func omitsBody(_ url: URL?) -> Bool {
         guard let path = url?.path else { return false }
