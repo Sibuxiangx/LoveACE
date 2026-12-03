@@ -274,7 +274,11 @@ actor PortalService {
         body["needwfback"] = "1"
         body["remark"] = body["remark"] ?? ""
         body["remarkquote"] = body["remark"]
-        body["existChangeRange"] = ""
+                let editedFields = ["field12978", "field12974", "field12976"].filter { key in
+            guard let newValue = input[key] else { return false }
+            return newValue != (oneStopParameter(fields[key]?["value"]) ?? "")
+        }
+        body["existChangeRange"] = editedFields.joined(separator: ",")
         body["verifyRequiredRange"] = "field-9999,field12978,field12974,field12976,"
         body["field-10"] = ""
         body["field306578groupnum"] = "0"
