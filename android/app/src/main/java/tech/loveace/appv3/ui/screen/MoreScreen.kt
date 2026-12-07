@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,7 @@ import tech.loveace.appv3.ui.navigation.ElectricityRoute
 import tech.loveace.appv3.ui.navigation.ExamRoute
 import tech.loveace.appv3.ui.navigation.FreeClassroomRoute
 import tech.loveace.appv3.ui.navigation.LaborClubRoute
+import tech.loveace.appv3.ui.navigation.OneStopRoute
 import tech.loveace.appv3.ui.navigation.PlanRoute
 import tech.loveace.appv3.ui.navigation.RepairRoute
 import tech.loveace.appv3.ui.navigation.ScheduleRoute
@@ -274,6 +276,16 @@ private val CAMPUS_TILES = listOf(
         cardTone = ExpressiveTone.SURFACE_LOW,
         shape = ExpressiveShapeKind.COOKIE_9,
         route = BorrowingRoute,
+    ),
+    FeatureTile(
+        feature = "一站式服务",
+        icon = Icons.Rounded.SupportAgent,
+        title = "一站式服务",
+        subtitle = "向学校反映校园问题与查看处理进度",
+        badgeTone = ExpressiveTone.PRIMARY,
+        cardTone = ExpressiveTone.SURFACE_LOW,
+        shape = ExpressiveShapeKind.COOKIE_6,
+        route = OneStopRoute,
     ),
 )
 

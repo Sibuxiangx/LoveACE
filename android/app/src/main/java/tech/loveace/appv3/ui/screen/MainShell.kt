@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.outlined.Build
@@ -71,6 +72,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.rounded.GridView
@@ -192,6 +194,7 @@ private enum class WideDestination(
     ACCESS("门禁查询", Icons.Filled.MeetingRoom, Icons.Outlined.MeetingRoom, trackFeature = true),
     BORROWING("我的借阅", Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks, trackFeature = true),
     REPAIR("零星维修", Icons.Filled.Build, Icons.Outlined.Build, trackFeature = true),
+    ONE_STOP("一站式服务", Icons.Filled.SupportAgent, Icons.Outlined.SupportAgent, trackFeature = true),
     COMPETITION("竞赛获奖", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents, section = "素质拓展", trackFeature = true),
     LABOR("劳动俱乐部", Icons.Filled.Handshake, Icons.Outlined.Handshake, trackFeature = true),
     SETTINGS("我的", Icons.Filled.Person, Icons.Outlined.Person, section = "设置"),
@@ -601,6 +604,7 @@ private fun WideShell(
             is AccessRecordsRoute -> selected = WideDestination.ACCESS
             is BorrowingRoute -> selected = WideDestination.BORROWING
             is RepairRoute -> selected = WideDestination.REPAIR
+            is OneStopRoute -> selected = WideDestination.ONE_STOP
             is CompetitionRoute -> selected = WideDestination.COMPETITION
             is LaborClubRoute -> selected = WideDestination.LABOR
             is MailPasswordRoute -> {
@@ -746,6 +750,7 @@ private fun WideShell(
                     WideDestination.ACCESS -> AccessRecordsScreen(authViewModel, onBack = null)
                     WideDestination.BORROWING -> BorrowingScreen(authViewModel, onBack = null)
                     WideDestination.REPAIR -> RepairScreen(authViewModel, onBack = null)
+                    WideDestination.ONE_STOP -> OneStopScreen(authViewModel, onBack = null)
                     WideDestination.COMPETITION -> CompetitionScreen(authViewModel, onBack = null)
                     WideDestination.LABOR -> LaborClubScreen(
                         authViewModel = authViewModel,

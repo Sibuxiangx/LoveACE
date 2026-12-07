@@ -382,6 +382,9 @@ fun RibbonApp(
                 composable<MailPasswordRoute> {
                     MailPasswordScreen(authViewModel, onBack = { navController.popBackStack() })
                 }
+                composable<OneStopRoute> {
+                    OneStopScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
                 composable<QRScanRoute> { backStackEntry ->
                     val parentEntry = remember(backStackEntry) {
                         runCatching { navController.getBackStackEntry(LaborClubRoute) }

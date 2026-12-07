@@ -29,3 +29,4 @@ import kotlinx.serialization.Serializable
 @Serializable object AccessRecordsRoute
 @Serializable object BorrowingRoute
 @Serializable object MailPasswordRoute
+@Serializable object OneStopRoute
