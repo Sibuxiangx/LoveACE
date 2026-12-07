@@ -1,5 +1,6 @@
 package tech.loveace.appv3.ui.screen
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -100,9 +101,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -110,8 +130,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -248,6 +270,23 @@ private fun CompactShell(
     val currentRoute = navBackStackEntry?.destination?.route
     val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
+    // Android 12+ 启用局部降采样硬件模糊（仅模糊底栏胶囊区域，0.5x 降采样，静止零开销）
+    val supportsBackdropBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val density = LocalDensity.current
+    val contentLayer = rememberGraphicsLayer()
+    val blurLayer = rememberGraphicsLayer()
+    val capsulePath = remember { Path() }
+    var navBarBounds by remember { mutableStateOf(Rect.Zero) }
+    val downscale = 0.5f
+
+    if (supportsBackdropBlur) {
+        val blurRadiusPx = with(density) { 16.dp.toPx() * downscale }
+        LaunchedEffect(blurRadiusPx) {
+            blurLayer.renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
+            blurLayer.clip = true
+        }
+    }
+
     LaunchedEffect(currentRoute) {
         currentRoute?.substringAfterLast('.')?.let { Analytics.trackScreen(it) }
     }
@@ -260,7 +299,52 @@ private fun CompactShell(
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (supportsBackdropBlur) {
+                        Modifier.drawWithContent {
+                            contentLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(contentLayer)
+
+                            val bounds = navBarBounds
+                            if (!bounds.isEmpty && bounds.width > 1f && bounds.height > 1f) {
+                                val lw = (bounds.width * downscale).roundToInt().coerceAtLeast(1)
+                                val lh = (bounds.height * downscale).roundToInt().coerceAtLeast(1)
+                                blurLayer.record(size = IntSize(lw, lh)) {
+                                    scale(scaleX = downscale, scaleY = downscale, pivot = Offset.Zero) {
+                                        translate(left = -bounds.left, top = -bounds.top) {
+                                            drawLayer(contentLayer)
+                                        }
+                                    }
+                                }
+                                val corner = bounds.height / 2f
+                                capsulePath.reset()
+                                capsulePath.addRoundRect(
+                                    RoundRect(
+                                        rect = bounds,
+                                        cornerRadius = CornerRadius(corner, corner),
+                                    ),
+                                )
+                                clipPath(capsulePath) {
+                                    translate(left = bounds.left, top = bounds.top) {
+                                        scale(
+                                            scaleX = 1f / downscale,
+                                            scaleY = 1f / downscale,
+                                            pivot = Offset.Zero,
+                                        ) {
+                                            drawLayer(blurLayer)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
             enterTransition = { fadeIn(effectsSpec) },
             exitTransition = { fadeOut(effectsSpec) },
         ) {
@@ -278,11 +362,15 @@ private fun CompactShell(
             }
         }
 
-        // 同心圆角 M3E 浮动胶囊底栏（带弹簧滑动指示胶囊）
+        // 轻量磨砂玻璃浮动胶囊底栏（API 31+ 硬件局部模糊，低版本轻透明降级）
         ExpressiveFloatingNavBar(
             items = navItems,
             currentRoute = currentRoute,
             avatarUri = profileState.avatarUri,
+            backdropBlurred = supportsBackdropBlur,
+            onBoundsInParentChanged = { rect ->
+                if (rect != navBarBounds) navBarBounds = rect
+            },
             onSelect = { item ->
                 haptics.tick()
                 navController.navigate(item.route) {
@@ -294,7 +382,7 @@ private fun CompactShell(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 28.dp, vertical = 12.dp),
         )
     }
 }
@@ -304,24 +392,50 @@ private fun ExpressiveFloatingNavBar(
     items: List<BottomNavItem>,
     currentRoute: String?,
     avatarUri: String?,
+    backdropBlurred: Boolean,
+    onBoundsInParentChanged: (Rect) -> Unit,
     onSelect: (BottomNavItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = rememberReduceMotion()
     val selectedIndex = items.indexOfFirst { currentRoute == it.route::class.qualifiedName }.coerceAtLeast(0)
     val colors = MaterialTheme.colorScheme
-    val dockPadding = 6.dp
-    val itemHeight = 52.dp
+    val isDark = colors.surface.luminance() < 0.5f
+    val dockPadding = 5.dp
+    val itemHeight = 50.dp
+
+    val glassTint = when {
+        backdropBlurred && isDark -> colors.surfaceContainerHigh.copy(alpha = 0.62f)
+        backdropBlurred -> colors.surfaceContainerLowest.copy(alpha = 0.68f)
+        isDark -> colors.surfaceContainerHigh.copy(alpha = 0.90f)
+        else -> colors.surfaceContainer.copy(alpha = 0.90f)
+    }
+    val glassBorderBrush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                Color.White.copy(alpha = 0.16f),
+                colors.outlineVariant.copy(alpha = 0.18f),
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.72f),
+                colors.outlineVariant.copy(alpha = 0.28f),
+            )
+        },
+    )
+    val activePillColor = colors.primaryContainer.copy(alpha = if (backdropBlurred) 0.84f else 0.94f)
 
     Surface(
         modifier = modifier
-            .widthIn(max = 420.dp)
-            .fillMaxWidth(),
+            .widthIn(max = 340.dp)
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                onBoundsInParentChanged(coords.boundsInParent())
+            },
         shape = CircleShape,
-        color = colors.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+        color = glassTint,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, glassBorderBrush),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -342,7 +456,7 @@ private fun ExpressiveFloatingNavBar(
                     .width(slotWidth)
                     .height(itemHeight)
                     .clip(CircleShape)
-                    .background(colors.primaryContainer),
+                    .background(activePillColor),
             )
 
             Row(
@@ -392,7 +506,7 @@ private fun ExpressiveFloatingNavBar(
                             if (item.useAvatar) {
                                 Box(
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .size(23.dp)
                                         .clip(CircleShape)
                                         .then(
                                             if (isSelected) {
@@ -403,22 +517,22 @@ private fun ExpressiveFloatingNavBar(
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    AvatarIcon(avatarUri = avatarUri, size = 22)
+                                    AvatarIcon(avatarUri = avatarUri, size = 21)
                                 }
                             } else {
                                 Icon(
                                     imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                                     contentDescription = item.label,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(21.dp),
                                     tint = contentColor,
                                 )
                             }
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(1.dp))
                         Text(
                             text = item.label,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             ),
                             color = contentColor,
