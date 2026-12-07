@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "tech.loveace.appv3"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     fun buildConfigString(value: String): String {
         val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -79,9 +83,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.windowsizeclass)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.material.icons.extended)
-    // Material Color Utilities (HCT) for theme preset generation
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.material.color.utilities)
     implementation(libs.androidx.navigation.compose)
     // Network

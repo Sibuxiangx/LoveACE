@@ -1,37 +1,77 @@
 package tech.loveace.appv3.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.collect
 import tech.loveace.appv3.data.model.CourseScheduleRecord
 import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleOption
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
-import tech.loveace.appv3.ui.components.LoadingScreen
-import tech.loveace.appv3.ui.md3e.RibbonCard
-import tech.loveace.appv3.ui.md3e.RibbonCardVariant
-import tech.loveace.appv3.ui.md3e.RibbonChip
-import tech.loveace.appv3.ui.md3e.RibbonSectionTitle
-import tech.loveace.appv3.ui.md3e.RibbonSlotGrid
-import tech.loveace.appv3.ui.md3e.RibbonState
-import tech.loveace.appv3.ui.md3e.RibbonStateKind
-import tech.loveace.appv3.ui.md3e.RibbonTone
+import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleQuery
+import tech.loveace.appv3.ui.designsystem.ExpressiveBottomSheet
+import tech.loveace.appv3.ui.designsystem.ExpressiveDropdownField
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedColumn
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveSlotGrid
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.SegmentedListSkeleton
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.designsystem.expressiveSegmentedItems
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.viewmodel.CourseScheduleUiState
 import tech.loveace.appv3.ui.viewmodel.CourseScheduleViewModel
 import tech.loveace.appv3.ui.viewmodel.courseRecordKey
@@ -47,6 +87,12 @@ private val SESSION_OPTIONS = (1..10).map { it to "$it" }
 /** 距离列表末尾还剩几条时开始加载下一页 */
 private const val LOAD_MORE_THRESHOLD = 3
 
+/** 统计除学期外已激活的筛选条件数量 */
+internal fun activeFilterCount(query: CourseScheduleQuery): Int =
+    listOf(query.kcm, query.kch, query.skjs, query.kkxsh, query.kkxqh, query.jxlh, query.kclb)
+        .count { it.isNotBlank() } +
+        listOf(query.skxq, query.skjc).count { it != null }
+
 /**
  * 筛选 sheet：学期、课程名称、课程号、教师、星期、开始节次；
  * 院系/校区/教学楼/类别收进“更多条件”。草稿在 sheet 里编辑，点“查询”才生效。
@@ -59,94 +105,124 @@ internal fun CourseFilterSheet(
     onDismiss: () -> Unit,
     onSearch: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val form = state.form
-    val options = state.options
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "筛选",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = "筛选",
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = vm::resetFilters) { Text("重置") }
+                TextButton(onClick = vm::resetFilters) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("重置")
+                }
             }
             Column(
-                Modifier
+                modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (state.terms.isNotEmpty()) {
-                    RibbonSectionTitle("学期")
-                    FilterDropdown(
-                        label = "学期",
-                        options = state.terms.map { it.termCode to it.termName },
-                        selectedCode = form.termCode,
-                        onSelect = { code -> vm.updateForm { it.copy(termCode = code) } },
-                    )
-                }
-                RibbonSectionTitle("课程与教师")
-                FormTextField(label = "课程名称", value = form.kcm) { value ->
-                    vm.updateForm { it.copy(kcm = value) }
-                }
-                FormTextField(label = "课程号", value = form.kch) { value ->
-                    vm.updateForm { it.copy(kch = value) }
-                }
-                FormTextField(label = "授课教师", value = form.skjs) { value ->
-                    vm.updateForm { it.copy(skjs = value) }
-                }
-                RibbonSectionTitle("上课时间")
-                FormSubLabel("上课星期")
-                RibbonSlotGrid(
-                    options = WEEKDAY_OPTIONS,
-                    selected = setOfNotNull(form.skxq),
-                    columns = 7,
-                    onToggle = { day ->
-                        vm.updateForm { it.copy(skxq = if (it.skxq == day) null else day) }
-                    },
-                )
-                FormSubLabel("开始节次")
-                RibbonSlotGrid(
-                    options = SESSION_OPTIONS,
-                    selected = setOfNotNull(form.skjc),
-                    columns = 5,
-                    onToggle = { section ->
-                        vm.updateForm { it.copy(skjc = if (it.skjc == section) null else section) }
-                    },
-                )
-                Text(
-                    "开始节次是单选，只匹配课程从该节开始的记录。例如 1–2 节的课，要选 1 才能查到。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val hasScope = options.departments.isNotEmpty() || options.campuses.isNotEmpty() ||
-                    options.buildings.isNotEmpty() || options.categories.isNotEmpty()
-                if (hasScope) {
-                    MoreFilters(state, vm)
-                }
+                CourseFilterFormContent(state = state, vm = vm)
             }
             Button(
                 onClick = onSearch,
-                enabled = form.termCode.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = MaterialTheme.shapes.large,
+                enabled = state.form.termCode.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = CircleShape,
             ) {
-                Text("查询", style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("查询", style = MaterialTheme.typography.titleMediumEmphasized)
             }
         }
     }
 }
 
-/** 低频条件折叠区：标题行显示已选数量，展开后才渲染下拉 */
+/** 筛选表单内容：窄屏 BottomSheet 与宽屏左侧面板共用，保持所有动态隐藏规则一致。 */
+@Composable
+internal fun CourseFilterFormContent(
+    state: CourseScheduleUiState,
+    vm: CourseScheduleViewModel,
+) {
+    val form = state.form
+    val options = state.options
+
+    if (state.terms.isNotEmpty()) {
+        ExpressiveSectionHeader(title = "学期")
+        val termOptions = state.terms.map { it.termCode to it.termName }
+        val selectedTermText = termOptions.firstOrNull { it.first == form.termCode }?.second.orEmpty()
+        ExpressiveDropdownField(
+            label = "学期",
+            selectedText = selectedTermText,
+            options = termOptions,
+            onSelect = { code -> vm.updateForm { it.copy(termCode = code) } },
+        )
+    }
+
+    ExpressiveSectionHeader(title = "课程与教师")
+    FormTextField(label = "课程名称", value = form.kcm) { value ->
+        vm.updateForm { it.copy(kcm = value) }
+    }
+    FormTextField(label = "课程号", value = form.kch) { value ->
+        vm.updateForm { it.copy(kch = value) }
+    }
+    FormTextField(label = "授课教师", value = form.skjs) { value ->
+        vm.updateForm { it.copy(skjs = value) }
+    }
+
+    ExpressiveSectionHeader(title = "上课时间")
+    FormSubLabel("上课星期")
+    ExpressiveSlotGrid(
+        options = WEEKDAY_OPTIONS,
+        selected = setOfNotNull(form.skxq),
+        columns = 7,
+        onToggle = { day ->
+            vm.updateForm { it.copy(skxq = if (it.skxq == day) null else day) }
+        },
+    )
+    FormSubLabel("开始节次")
+    ExpressiveSlotGrid(
+        options = SESSION_OPTIONS,
+        selected = setOfNotNull(form.skjc),
+        columns = 5,
+        onToggle = { section ->
+            vm.updateForm { it.copy(skjc = if (it.skjc == section) null else section) }
+        },
+    )
+    Text(
+        text = "开始节次是单选，只匹配课程从该节开始的记录。例如 1–2 节的课，要选 1 才能查到。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    val hasScope = options.departments.isNotEmpty() || options.campuses.isNotEmpty() ||
+        options.buildings.isNotEmpty() || options.categories.isNotEmpty()
+    if (hasScope) {
+        MoreFilters(state = state, vm = vm)
+    }
+}
+
+/** 低频条件折叠区：标题行显示已选数量，展开后仅渲染后端返回了选项的下拉 */
 @Composable
 private fun MoreFilters(state: CourseScheduleUiState, vm: CourseScheduleViewModel) {
     val form = state.form
@@ -154,62 +230,66 @@ private fun MoreFilters(state: CourseScheduleUiState, vm: CourseScheduleViewMode
     var expanded by rememberSaveable { mutableStateOf(false) }
     val activeCount = listOf(form.kkxsh, form.kkxqh, form.jxlh, form.kclb).count { it.isNotEmpty() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
+                .clip(RoundedCornerShape(16.dp))
                 .clickable { expanded = !expanded }
-                .padding(vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "更多条件",
-                style = MaterialTheme.typography.titleSmall,
+                text = "更多条件",
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             if (activeCount > 0) {
-                RibbonChip(text = "已选 $activeCount", tone = RibbonTone.PRIMARY)
+                ExpressivePillTag(text = "已选 $activeCount", tone = ExpressiveTone.PRIMARY)
             }
             Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) "收起更多条件" else "展开更多条件",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        if (expanded) {
-            if (options.departments.isNotEmpty()) {
-                FilterDropdown(
-                    label = "开课院系",
-                    options = withAll(options.departments),
-                    selectedCode = form.kkxsh,
-                    onSelect = { code -> vm.updateForm { it.copy(kkxsh = code) } },
-                )
-            }
-            if (options.campuses.isNotEmpty()) {
-                FilterDropdown(
-                    label = "开课校区",
-                    options = withAll(options.campuses),
-                    selectedCode = form.kkxqh,
-                    onSelect = { code -> vm.updateForm { it.copy(kkxqh = code) } },
-                )
-            }
-            if (options.buildings.isNotEmpty()) {
-                FilterDropdown(
-                    label = "教学楼",
-                    options = withAll(options.buildings),
-                    selectedCode = form.jxlh,
-                    onSelect = { code -> vm.updateForm { it.copy(jxlh = code) } },
-                )
-            }
-            if (options.categories.isNotEmpty()) {
-                FilterDropdown(
-                    label = "课程类别",
-                    options = withAll(options.categories),
-                    selectedCode = form.kclb,
-                    onSelect = { code -> vm.updateForm { it.copy(kclb = code) } },
-                )
+        AnimatedVisibility(visible = expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (options.departments.isNotEmpty()) {
+                    OptionalFilterDropdown(
+                        label = "开课院系",
+                        options = withAll(options.departments),
+                        selectedCode = form.kkxsh,
+                        onSelect = { code -> vm.updateForm { it.copy(kkxsh = code) } },
+                    )
+                }
+                if (options.campuses.isNotEmpty()) {
+                    OptionalFilterDropdown(
+                        label = "开课校区",
+                        options = withAll(options.campuses),
+                        selectedCode = form.kkxqh,
+                        onSelect = { code -> vm.updateForm { it.copy(kkxqh = code) } },
+                    )
+                }
+                if (options.buildings.isNotEmpty()) {
+                    OptionalFilterDropdown(
+                        label = "教学楼",
+                        options = withAll(options.buildings),
+                        selectedCode = form.jxlh,
+                        onSelect = { code -> vm.updateForm { it.copy(jxlh = code) } },
+                    )
+                }
+                if (options.categories.isNotEmpty()) {
+                    OptionalFilterDropdown(
+                        label = "课程类别",
+                        options = withAll(options.categories),
+                        selectedCode = form.kclb,
+                        onSelect = { code -> vm.updateForm { it.copy(kclb = code) } },
+                    )
+                }
             }
         }
     }
@@ -218,69 +298,151 @@ private fun MoreFilters(state: CourseScheduleUiState, vm: CourseScheduleViewMode
 @Composable
 private fun FormSubLabel(text: String) {
     Text(
-        text,
+        text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
 /**
- * 结果区：未查询时引导点右上角“筛选”；学期加载失败给重试；查询中、失败、空结果、分页列表。
+ * 结果区：未查询时引导筛选；学期加载失败给重试；查询中骨架屏、失败、空结果、分页分段列表。
  */
 @Composable
 internal fun CourseResultsPane(
     state: CourseScheduleUiState,
     vm: CourseScheduleViewModel,
     modifier: Modifier = Modifier,
+    isWide: Boolean = false,
+    onOpenFilters: (() -> Unit)? = null,
 ) {
     val applied = state.applied
     when {
-        applied == null && state.indexError != null -> RibbonState(
-            kind = RibbonStateKind.ERROR,
+        applied == null && state.indexError != null -> ExpressiveStateView(
+            kind = ExpressiveStateKind.ERROR,
             title = "无法加载学期",
             description = state.indexError,
             actionText = "重试",
             onAction = vm::retryIndex,
             modifier = modifier,
         )
-        applied == null && state.indexLoading -> Box(modifier, contentAlignment = Alignment.Center) {
-            LoadingScreen("正在加载学期…")
-        }
-        applied == null -> RibbonState(
-            kind = RibbonStateKind.EMPTY,
-            title = "开课查询",
-            description = "点击右上角的「筛选」，选择学期和条件，再点「查询」。",
+        applied == null && state.indexLoading -> ExpressiveStateView(
+            kind = ExpressiveStateKind.LOADING,
+            title = "正在加载学期…",
             modifier = modifier,
         )
-        state.isLoading -> Box(modifier, contentAlignment = Alignment.Center) {
-            LoadingScreen("正在查询…")
+        applied == null -> ExpressiveStateView(
+            kind = ExpressiveStateKind.EMPTY,
+            title = "开课查询",
+            description = if (isWide) {
+                "在左侧选择学期与条件，点击「查询」查看开课列表。"
+            } else {
+                "点击右上角的「筛选」，选择学期和条件，再点「查询」。"
+            },
+            actionText = if (onOpenFilters != null) "设置筛选条件" else null,
+            onAction = onOpenFilters,
+            modifier = modifier,
+        )
+        state.isLoading -> Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = if (isWide) 4.dp else 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppliedFilterChipsRow(state = state)
+            SegmentedListSkeleton(rows = 6)
         }
-        state.error != null && state.records.isEmpty() -> RibbonState(
-            kind = RibbonStateKind.ERROR,
+        state.error != null && state.records.isEmpty() -> ExpressiveStateView(
+            kind = ExpressiveStateKind.ERROR,
             title = "查询失败",
             description = state.error,
             actionText = "重试",
             onAction = vm::search,
             modifier = modifier,
         )
-        state.records.isEmpty() -> RibbonState(
-            kind = RibbonStateKind.EMPTY,
-            title = "没有符合条件的开课",
-            description = "换个学期或放宽筛选条件试试。",
-            modifier = modifier,
-        )
-        else -> CourseResultList(state, vm, modifier)
+        state.records.isEmpty() -> Column(
+            modifier = modifier.fillMaxSize(),
+        ) {
+            Box(Modifier.padding(horizontal = if (isWide) 4.dp else 16.dp, vertical = 12.dp)) {
+                AppliedFilterChipsRow(state = state)
+            }
+            ExpressiveStateView(
+                kind = ExpressiveStateKind.EMPTY,
+                title = "没有符合条件的开课",
+                description = "换个学期或放宽筛选条件试试。",
+                actionText = if (onOpenFilters != null) "调整筛选" else null,
+                onAction = onOpenFilters,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        else -> CourseResultList(state = state, vm = vm, isWide = isWide, modifier = modifier)
     }
 }
 
-/** 结果列表：顶部摘要 → 记录卡片 → 底部分页状态；接近末尾时加载下一页，不一次性拉取全部。 */
+private data class AppliedChipData(
+    val text: String,
+    val tone: ExpressiveTone,
+    val icon: ImageVector? = null,
+)
+
+/** 已生效的筛选条件摘要胶囊行（来源于 state.applied，不跟随草稿变动）。 */
+@Composable
+private fun AppliedFilterChipsRow(state: CourseScheduleUiState) {
+    val applied = state.applied ?: return
+    val chips = buildList {
+        state.terms.firstOrNull { it.termCode == applied.termCode }?.let { term ->
+            add(AppliedChipData(term.termName, ExpressiveTone.PRIMARY, Icons.Rounded.CalendarMonth))
+        }
+        if (applied.kcm.isNotBlank()) add(AppliedChipData("课程: ${applied.kcm}", ExpressiveTone.SECONDARY))
+        if (applied.kch.isNotBlank()) add(AppliedChipData("课程号: ${applied.kch}", ExpressiveTone.NEUTRAL))
+        if (applied.skjs.isNotBlank()) add(AppliedChipData("教师: ${applied.skjs}", ExpressiveTone.TERTIARY))
+        applied.skxq?.let { day ->
+            WEEKDAY_OPTIONS.firstOrNull { it.first == day }?.let {
+                add(AppliedChipData("周${it.second}", ExpressiveTone.SECONDARY))
+            }
+        }
+        applied.skjc?.let { add(AppliedChipData("第 $it 节开始", ExpressiveTone.SECONDARY)) }
+        if (applied.kkxsh.isNotBlank()) {
+            val name = state.options.departments.firstOrNull { it.code == applied.kkxsh }?.name ?: applied.kkxsh
+            add(AppliedChipData(name, ExpressiveTone.NEUTRAL))
+        }
+        if (applied.kkxqh.isNotBlank()) {
+            val name = state.options.campuses.firstOrNull { it.code == applied.kkxqh }?.name ?: applied.kkxqh
+            add(AppliedChipData(name, ExpressiveTone.NEUTRAL))
+        }
+        if (applied.jxlh.isNotBlank()) {
+            val name = state.options.buildings.firstOrNull { it.code == applied.jxlh }?.name ?: applied.jxlh
+            add(AppliedChipData(name, ExpressiveTone.NEUTRAL))
+        }
+        if (applied.kclb.isNotBlank()) {
+            val name = state.options.categories.firstOrNull { it.code == applied.kclb }?.name ?: applied.kclb
+            add(AppliedChipData(name, ExpressiveTone.NEUTRAL))
+        }
+    }
+    if (chips.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        chips.forEach { chip ->
+            ExpressivePillTag(
+                text = chip.text,
+                tone = chip.tone,
+                icon = chip.icon,
+            )
+        }
+    }
+}
+
+/** 结果列表：顶部已选条件胶囊与计数 → 分段记录行 → 底部分页状态；接近末尾时加载下一页。 */
 @Composable
 private fun CourseResultList(
     state: CourseScheduleUiState,
     vm: CourseScheduleViewModel,
+    isWide: Boolean,
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
+    val bottomPad = expressiveListBottomPadding(hasBottomNav = false)
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
@@ -291,56 +453,73 @@ private fun CourseResultList(
     LazyColumn(
         state = listState,
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(
+            start = if (isWide) 4.dp else 16.dp,
+            end = if (isWide) 4.dp else 16.dp,
+            top = 12.dp,
+            bottom = bottomPad,
+        ),
     ) {
         item(key = "summary") {
-            Text(
-                courseSummary(state),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AppliedFilterChipsRow(state = state)
+                ExpressiveSectionHeader(
+                    title = "查询结果",
+                    count = state.totalCount,
+                    countText = "共 ${state.totalCount} 条",
+                    countTone = ExpressiveTone.PRIMARY,
+                )
+            }
+        }
+        expressiveSegmentedItems(
+            items = state.records,
+            key = { _, record -> courseRecordKey(record) },
+        ) { index, count, record ->
+            CourseRecordRow(
+                index = index,
+                count = count,
+                record = record,
+                onClick = { vm.select(record) },
             )
         }
-        items(state.records, key = { courseRecordKey(it) }) { record ->
-            CourseRecordCard(record = record, onClick = { vm.select(record) })
-        }
         item(key = "footer") {
-            ResultFooter(state, vm)
+            ResultFooter(state = state, vm = vm)
         }
     }
-}
-
-/** 摘要：学期 · 星期 · 第 N 节开始 · 共 X 条（与 iOS 同序） */
-private fun courseSummary(state: CourseScheduleUiState): String {
-    val applied = state.applied ?: return ""
-    val parts = mutableListOf<String>()
-    state.terms.firstOrNull { it.termCode == applied.termCode }?.let { parts.add(it.termName) }
-    applied.skxq?.let { day ->
-        WEEKDAY_OPTIONS.firstOrNull { it.first == day }?.let { parts.add("周${it.second}") }
-    }
-    applied.skjc?.let { parts.add("第 $it 节开始") }
-    parts.add("共 ${state.totalCount} 条")
-    return parts.joinToString(" · ")
 }
 
 @Composable
 private fun ResultFooter(state: CourseScheduleUiState, vm: CourseScheduleViewModel) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         val loadMoreError = state.loadMoreError
         when {
-            state.isLoadingMore -> AppCircularProgressIndicator(modifier = Modifier.size(32.dp))
-            loadMoreError != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            state.isLoadingMore -> ExpressiveLoadingIndicator(modifier = Modifier.size(36.dp))
+            loadMoreError != null -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
-                    loadMoreError,
+                    text = loadMoreError,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                TextButton(onClick = vm::loadMore) { Text("重试加载") }
+                FilledTonalButton(onClick = vm::loadMore, shape = CircleShape) {
+                    Text("重试加载")
+                }
             }
             state.hasMore -> Spacer(Modifier.height(1.dp))
             else -> Text(
-                "已显示全部 ${state.records.size} 条",
+                text = "已显示全部 ${state.records.size} 条",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -348,110 +527,152 @@ private fun ResultFooter(state: CourseScheduleUiState, vm: CourseScheduleViewMod
     }
 }
 
-/** 列表项：课程名 + 学分；教师与课序；上课时间；余量与校区 */
+/** 分段列表项：课程名 + 教师/课序/校区 + 上课时间 + 余量容量 + 学分与余量胶囊 */
 @Composable
-internal fun CourseRecordCard(record: CourseScheduleRecord, onClick: () -> Unit) {
-    RibbonCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = RibbonCardVariant.SURFACE_LOW,
-        radius = 24.dp,
-        padding = PaddingValues(16.dp),
-        interactive = true,
+internal fun CourseRecordRow(
+    index: Int,
+    count: Int,
+    record: CourseScheduleRecord,
+    onClick: () -> Unit,
+) {
+    val campus = record.xqm ?: record.kkxqm
+    val overline = listOfNotNull(
+        record.skjs ?: "教师待定",
+        "课序 ${record.kxh ?: "-"}",
+        campus,
+    ).joinToString(" · ")
+    val schedule = record.scheduleDescription.ifEmpty { "时间待定" }
+    val capacity = "余量 ${record.bkskyl ?: "-"} / 容量 ${record.bkskrl ?: "-"}"
+    val hasRemaining = (record.bkskyl ?: 0) > 0
+
+    ExpressiveSegmentedRow(
+        index = index,
+        count = count,
+        title = record.kcm ?: "未知课程",
+        overline = overline,
+        subtitle = "$schedule\n$capacity",
+        icon = Icons.Rounded.MenuBook,
+        badgeShape = ExpressiveShapeKind.COOKIE_9,
+        badgeTone = if (record.bkskyl != null && !hasRemaining) ExpressiveTone.NEUTRAL else ExpressiveTone.PRIMARY,
+        trailingContent = {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                record.xf?.let {
+                    ExpressivePillTag(text = "$it 学分", tone = ExpressiveTone.PRIMARY)
+                }
+                record.bkskyl?.let { remaining ->
+                    ExpressivePillTag(
+                        text = if (remaining > 0) "余 $remaining" else "已满",
+                        tone = if (remaining > 0) ExpressiveTone.SUCCESS else ExpressiveTone.NEUTRAL,
+                    )
+                }
+            }
+        },
+        chevron = true,
         onClick = onClick,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                record.kcm ?: "未知课程",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            record.xf?.let { RibbonChip(text = "$it 学分", tone = RibbonTone.PRIMARY) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "${record.skjs ?: "教师待定"} · 课序 ${record.kxh ?: "-"}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            record.scheduleDescription.ifEmpty { "时间待定" },
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(4.dp))
-        val capacity = "余量 ${record.bkskyl ?: "-"} / 容量 ${record.bkskrl ?: "-"}"
-        val campus = record.xqm ?: record.kkxqm
-        Text(
-            listOfNotNull(capacity, campus).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    )
 }
 
 /** 第二层：点击列表项弹出的详情，数据已在列表项中，不再请求 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val hasRemaining = (record.bkskyl ?: 0) > 0
+    val scheduleItems = listOf(
+        "授课教师" to record.skjs,
+        "上课星期" to record.weekdayStr,
+        "上课节次" to record.classTimeStr?.let { "第${it}节" },
+        "上课周次" to (record.zcsm ?: record.skzc),
+        "校区" to (record.xqm ?: record.kkxqm),
+        "教学楼" to record.jxlm,
+        "教室" to record.jasm,
+    )
+    val metaItems = listOf(
+        "课程类别" to record.kclbmc,
+        "开课院系" to record.kkxsjc,
+        "考试类型" to record.kslxmc,
+        "课容量 / 余量" to "${record.bkskrl ?: "-"} / ${record.bkskyl ?: "-"}",
+        "选课模式" to record.xkmssm,
+        "面向班级" to record.mxbj,
+        "学生数" to record.xss?.toString(),
+    )
+
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                record.kcm ?: "未知课程",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "课程号 ${record.kch ?: "-"} · 课序 ${record.kxh ?: "-"} · ${record.xf ?: "-"} 学分 · ${record.xs ?: "-"} 学时",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DetailRow("授课教师", record.skjs)
-            DetailRow("上课星期", record.weekdayStr)
-            DetailRow("上课节次", record.classTimeStr?.let { "第${it}节" })
-            DetailRow("上课周次", record.zcsm ?: record.skzc)
-            DetailRow("校区", record.xqm ?: record.kkxqm)
-            DetailRow("教学楼", record.jxlm)
-            DetailRow("教室", record.jasm)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            DetailRow("课程类别", record.kclbmc)
-            DetailRow("开课院系", record.kkxsjc)
-            DetailRow("考试类型", record.kslxmc)
-            DetailRow("课容量 / 余量", "${record.bkskrl ?: "-"} / ${record.bkskyl ?: "-"}")
-            DetailRow("选课模式", record.xkmssm)
-            DetailRow("面向班级", record.mxbj)
-            DetailRow("学生数", record.xss?.toString())
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ExpressiveShapeBadge(
+                    shape = ExpressiveShapeKind.SOFT_BURST,
+                    size = 48.dp,
+                    tone = ExpressiveTone.PRIMARY,
+                    icon = Icons.Rounded.MenuBook,
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = record.kcm ?: "未知课程",
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "课程号 ${record.kch ?: "-"} · 课序 ${record.kxh ?: "-"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ExpressivePillTag(text = "${record.xf ?: "-"} 学分", tone = ExpressiveTone.PRIMARY)
+                ExpressivePillTag(text = "${record.xs ?: "-"} 学时", tone = ExpressiveTone.SECONDARY)
+                ExpressivePillTag(
+                    text = "余量 ${record.bkskyl ?: "-"} / ${record.bkskrl ?: "-"}",
+                    tone = if (hasRemaining) ExpressiveTone.SUCCESS else ExpressiveTone.NEUTRAL,
+                )
+            }
+
+            CourseDetailSection(title = "时间与地点", rows = scheduleItems)
+            CourseDetailSection(title = "课程信息", rows = metaItems)
         }
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String?) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(96.dp),
-        )
-        Text(
-            value?.takeIf { it.isNotBlank() } ?: "—",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
+private fun CourseDetailSection(
+    title: String,
+    rows: List<Pair<String, String?>>,
+) {
+    ExpressiveSegmentedColumn(
+        header = { ExpressiveSectionHeader(title = title) },
+    ) {
+        rows.forEachIndexed { index, (label, value) ->
+            ExpressiveSegmentedRow(
+                index = index,
+                count = rows.size,
+                overline = label,
+                title = value?.takeIf { it.isNotBlank() } ?: "—",
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormTextField(
     label: String,
@@ -465,48 +686,42 @@ private fun FormTextField(
         label = { Text(label) },
         singleLine = true,
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
+        shape = OutlinedTextFieldDefaults.roundedShape,
+        colors = OutlinedTextFieldDefaults.tonalColors(),
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "清空$label",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        } else null,
     )
 }
 
-/** 下拉：未选时字段为空、只显示标签；菜单首项“不限”清空选择 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 可选下拉：未选（空代码）时字段留空、显示「不限」占位，菜单首项「不限」清空选择 */
 @Composable
-private fun FilterDropdown(
+private fun OptionalFilterDropdown(
     label: String,
     options: List<Pair<String, String>>,
     selectedCode: String,
     onSelect: (String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
     val selectedName = if (selectedCode.isEmpty()) {
         ""
     } else {
         options.firstOrNull { it.first == selectedCode }?.second.orEmpty()
     }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(),
-            singleLine = true,
-            shape = MaterialTheme.shapes.large,
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (code, name) ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = {
-                        onSelect(code)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
+    ExpressiveDropdownField(
+        label = label,
+        selectedText = selectedName,
+        options = options,
+        onSelect = onSelect,
+        placeholder = "不限",
+    )
 }
 
 /** 下拉选项前追加“不限”（空代码 = 不限） */

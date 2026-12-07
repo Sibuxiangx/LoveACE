@@ -3,7 +3,7 @@
 ## Build and verification
 
 - This machine does **not** have a usable Android build environment. Do not rely on local `./gradlew assemble*`; validate syntax/whitespace locally with `git diff --check`, then use GitHub Actions for real builds.
-- CI/release workflow: `.github/workflows/build-apk.yml`. It is **manual only** (`workflow_dispatch`), installs JDK 17 + Android SDK 36, restores signing secrets, builds the release APK, uploads the artifact, then publishes it through `utils/manifest_v2` with `uv run python cli.py release ...`.
+- CI/release workflow: `.github/workflows/build-apk.yml`. It is **manual only** (`workflow_dispatch`), installs JDK 17 + Android SDK 37.1 (`build-tools;37.0.0`), restores signing secrets, builds the release APK, uploads the artifact, then publishes it through `utils/manifest_v2` with `uv run python cli.py release ...`.
 - Trigger Android release manually with inputs, for example:
   `gh workflow run build-apk.yml --ref main -f version=1.1.11 -f changelog="更新内容" -f content="发现新版本" -f force=false`.
 - Check/watch/download CI artifacts:
@@ -26,8 +26,7 @@
 
 - Single Android module: `:app`; package root is `tech.loveace.appv3`.
 - Compose entrypoint is `MainActivity.kt` / `RibbonApp`. Type-safe routes are in `ui/navigation/AppNavigation.kt`.
-- Portrait bottom-nav shell is `ui/screen/MainShell.kt`; landscape navigation is `ui/screen/landscape/LandscapeShell.kt`. User-facing features that belong in “More/教务服务” usually need both portrait and landscape entry points.
-- Landscape nav items are mapped by array index in `LandscapeShell`'s `when (selectedIndex)`. Inserting or removing an item means shifting every index after it in the same edit (for example “开课查询” is index 5, “空闲教室” is 6, “门禁查询” is 11, “我的借阅” is 12, “零星维修” is 13, “竞赛信息” is 14, “劳动俱乐部” is 15, “我的” is 16). The 16 branch shows `MailPasswordScreen` in place of settings while `mailPasswordOpen` is set, and the settings screen opens it from its 账号 row.
+- Unified adaptive shell lives in `ui/screen/MainShell.kt`: compact screens (`WindowWidthSizeClass.Compact`) use a floating pill `ShortNavigationBar`, while wide screens (`Medium`/`Expanded`, via `LocalIsWideScreen`) use a collapsible `WideNavigationRail` backed by the type-safe `WideDestination` enum (no separate `landscape/` duplicate screens or array-index switching). Detail screens accept `onBack: (() -> Unit)? = null`.
 - Services are manually created in `AuthViewModel.initServices()` and cleared in `clearServices()`. New authenticated features normally add a `data/service/*Service`, `ui/viewmodel/*ViewModel`, screen(s), route, and an `AuthViewModel` service property.
 
 ## Network/session conventions
@@ -72,8 +71,8 @@
 
 ## UI conventions
 
-- The app uses Compose Material3 Expressive (`androidx.compose.material3` 1.4.0). Loading uses the self-drawn flower loader `RibbonShapeLoader` through `AppCircularProgressIndicator`; Material3 1.4.0 has no `CircularWavyProgressIndicator` / `LinearWavyProgressIndicator`. Prefer these over introducing a different visual language.
-- Keep changes surgical: many screens have separate portrait and landscape implementations; update both only when the feature is exposed in both modes.
-- 节次、星期、教学周选择器是 `ui/md3e/RibbonSelector.kt` 的 `RibbonSlotGrid`（选项格，选中时圆角 spring 变形为胶囊）与 `RibbonWeekStrip`（周次横向条）。Material3 1.4.0 的公开 API 里没有 `ButtonGroup`、`ToggleButton`、`LoadingIndicator`，`ExperimentalMaterial3ExpressiveApi` 也是 internal，不要引用它们；Expressive 效果用 md3e 组件和 spring 变形实现。
+- The app uses Compose BOM `2026.12.00` + Material 3 Expressive stable (`androidx.compose.material3` `1.5.0`, `MaterialExpressiveTheme`, `MotionScheme.expressive()`). Shared design system primitives live in `ui/designsystem/` (`ExpressiveCard`, `HeroCard`, `ExpressiveShapeBadge`, `ExpressiveSegmentedColumn`/`ExpressiveSegmentedRow` over `SegmentedListItem`, `ExpressiveLoadingIndicator` over `LoadingIndicator`/`ContainedLoadingIndicator`, `ExpressivePullToRefreshBox`, `ExpressiveLinearProgress`/`ExpressiveCircularProgress` over `LinearWavyProgressIndicator`/`CircularWavyProgressIndicator`, `ShimmerScope`, `ExpressiveSegmentedSelector` over `ButtonGroup`/`FilledTonalToggleButton`, `ExpressiveFilterStrip`, `ExpressiveSlotGrid`, `ExpressiveWeekStrip`, `ExpressiveDropdownField`, `ExpressiveBottomSheet`, `ExpressiveSnackHost`, `ExpressiveStateView`, `AdaptiveTwoPane`, `ReadableContentBox`).
+- Every screen is single-source adaptive via `LocalIsWideScreen` / `AdaptiveTwoPane`; do not reintroduce duplicate `landscape/` screen files or forced `LocalDensity` scaling.
+- Keep changes consistent with `ui/designsystem/` and M3 1.5 expressive tokens (`*Emphasized` typography, `OutlinedTextFieldDefaults.roundedShape`/`tonalColors()`, `MaterialShapes`).
 - 桌面课程小部件（`widget/SemesterDayWidget.kt`、`widget/SemesterWeekWidget.kt`）不要用 `LazyColumn`：在 HyperOS 4 / Android 17 上 RemoteViews 集合不渲染，课程块整体空白，但数据读取和更新投递都正常。课程内容量很小（周网格 ≤12 节、日列表 ≤10 门），用普通 `Column` + `forEach`。改小部件后要在真机上确认。
 - Exams and semester state (`widget/SemesterWidgetData.kt` `resolveSemesterPhase`, mirrored by `SemesterViewModel`): exams come from `JWCService.getExamInfo` and are cached in `widget_cache/exams.json` (`WidgetExamSnapshot`, defaulted fields; missing file = no exams). Teaching end = start + weeks×7 days. Exams inside the teaching period (including week-18 weekend days) become course entries on their date and do not change the week label. After teaching end, any exam dated today or later makes the state `ExamWeek` (home "考试周", widget exam card); with no such exam it is vacation. The course widgets and the persistent notification treat exams as items: the next-item slot is the earliest item whose end is still in the future. Exams never trigger the 课前提醒 push. Prefetch: `MainActivity` calls `WidgetSyncHelper.syncWidgetData` on Authenticated and on every resume, with no throttle, in a background coroutine; a failed fetch keeps the previous snapshot, and `SemesterViewModel` recomputes from cache when `WidgetSyncHelper.snapshotVersion` changes.

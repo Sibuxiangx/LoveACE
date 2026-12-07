@@ -1,27 +1,28 @@
 package tech.loveace.appv3.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,24 +31,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import tech.loveace.appv3.data.model.BorrowRecord
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
-import tech.loveace.appv3.ui.md3e.RibbonCard
-import tech.loveace.appv3.ui.md3e.RibbonCardVariant
-import tech.loveace.appv3.ui.md3e.RibbonListCard
-import tech.loveace.appv3.ui.md3e.RibbonSectionTitle
-import tech.loveace.appv3.ui.md3e.RibbonShape
-import tech.loveace.appv3.ui.md3e.RibbonState
-import tech.loveace.appv3.ui.md3e.RibbonStateKind
-import tech.loveace.appv3.ui.md3e.RibbonTone
-import tech.loveace.appv3.ui.md3e.ShapeBadge
-import tech.loveace.appv3.ui.md3e.ribbonContentColor
-import tech.loveace.appv3.ui.md3e.ribbonToneColors
+import tech.loveace.appv3.ui.designsystem.AdaptiveTwoPane
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressivePullToRefreshBox
+import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedColumn
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.LocalIsWideScreen
+import tech.loveace.appv3.ui.designsystem.ReadableContentBox
+import tech.loveace.appv3.ui.designsystem.SegmentedListSkeleton
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
 import tech.loveace.appv3.ui.viewmodel.BorrowingViewModel
 
@@ -55,10 +61,11 @@ import tech.loveace.appv3.ui.viewmodel.BorrowingViewModel
 @Composable
 fun BorrowingScreen(
     authViewModel: AuthViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     vm: BorrowingViewModel = viewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val isWide = LocalIsWideScreen.current
 
     LaunchedEffect(authViewModel.portalService) {
         vm.bind(authViewModel.portalService)
@@ -67,68 +74,175 @@ fun BorrowingScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("我的借阅") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-                    }
+            ExpressiveTopAppBar(
+                title = "我的借阅",
+                onBack = onBack,
+                actions = {
+                    ExpressiveIconAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新",
+                        onClick = { vm.load() },
+                        enabled = !state.isLoading && !state.needsLogin,
+                    )
                 },
             )
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                when {
-                    state.needsLogin -> item {
-                        RibbonState(kind = RibbonStateKind.LOGIN, title = "请先登录")
+        ExpressivePullToRefreshBox(
+            isRefreshing = state.loaded && state.isLoading,
+            onRefresh = { vm.load() },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when {
+                state.needsLogin -> {
+                    ReadableContentBox(maxWidth = 760.dp, modifier = Modifier.fillMaxSize()) {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.LOGIN,
+                            title = "请先登录",
+                        )
                     }
-                    !state.loaded && state.error != null -> item {
-                        RibbonState(
-                            kind = RibbonStateKind.ERROR,
+                }
+
+                !state.loaded && state.error != null -> {
+                    ReadableContentBox(maxWidth = 760.dp, modifier = Modifier.fillMaxSize()) {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.ERROR,
                             title = "无法加载借阅记录",
                             description = state.error,
                             actionText = "重试",
                             onAction = vm::retry,
                         )
                     }
-                    !state.loaded -> item {
-                        Box(
-                            Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                            contentAlignment = Alignment.Center,
+                }
+
+                !state.loaded -> {
+                    ReadableContentBox(maxWidth = 760.dp, modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            AppCircularProgressIndicator(modifier = Modifier.size(48.dp))
+                            SegmentedListSkeleton(rows = 3)
+                            SegmentedListSkeleton(rows = 4)
                         }
                     }
-                    else -> {
+                }
+
+                isWide -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         state.refreshError?.let { message ->
-                            item { RefreshErrorCard(message, onRetry = vm::retry) }
-                        }
-                        item {
-                            BorrowSection(
-                                title = "正在借阅",
-                                footer = "共 ${state.current.size} 本",
-                                icon = Icons.AutoMirrored.Filled.MenuBook,
-                                tone = RibbonTone.SUCCESS,
-                                accessibilityLabel = "借阅中",
-                                emptyText = "暂无在借图书",
-                                records = state.current,
+                            RefreshErrorBanner(
+                                message = message,
+                                onRetry = vm::retry,
+                                modifier = Modifier.padding(top = 12.dp),
                             )
                         }
-                        item {
-                            BorrowSection(
-                                title = "借阅历史",
-                                footer = "共 ${state.history.size} 条",
-                                icon = Icons.Filled.History,
-                                tone = RibbonTone.WARNING,
-                                accessibilityLabel = "已还",
-                                emptyText = "暂无借阅历史",
-                                records = state.history,
-                            )
+                        AdaptiveTwoPane(
+                            modifier = Modifier.weight(1f),
+                            leftWeight = 0.5f,
+                            rightWeight = 0.5f,
+                            horizontalGap = 20.dp,
+                            isWide = true,
+                            first = {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        top = 12.dp,
+                                        bottom = expressiveListBottomPadding(),
+                                    ),
+                                ) {
+                                    item(key = "current_section") {
+                                        BorrowSection(
+                                            title = "正在借阅",
+                                            footer = "共 ${state.current.size} 本",
+                                            icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                            badgeShape = ExpressiveShapeKind.COOKIE_9,
+                                            tone = ExpressiveTone.SUCCESS,
+                                            accessibilityLabel = "借阅中",
+                                            emptyText = "暂无在借图书",
+                                            records = state.current,
+                                        )
+                                    }
+                                }
+                            },
+                            second = {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        top = 12.dp,
+                                        bottom = expressiveListBottomPadding(),
+                                    ),
+                                ) {
+                                    item(key = "history_section") {
+                                        BorrowSection(
+                                            title = "借阅历史",
+                                            footer = "共 ${state.history.size} 条",
+                                            icon = Icons.Rounded.Book,
+                                            badgeShape = ExpressiveShapeKind.ARCH,
+                                            tone = ExpressiveTone.WARNING,
+                                            accessibilityLabel = "已还",
+                                            emptyText = "暂无借阅历史",
+                                            records = state.history,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+
+                else -> {
+                    ReadableContentBox(
+                        maxWidth = 760.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 12.dp,
+                                bottom = expressiveListBottomPadding(),
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            state.refreshError?.let { message ->
+                                item(key = "refresh_error") {
+                                    RefreshErrorBanner(message = message, onRetry = vm::retry)
+                                }
+                            }
+                            item(key = "current_section") {
+                                BorrowSection(
+                                    title = "正在借阅",
+                                    footer = "共 ${state.current.size} 本",
+                                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                    badgeShape = ExpressiveShapeKind.COOKIE_9,
+                                    tone = ExpressiveTone.SUCCESS,
+                                    accessibilityLabel = "借阅中",
+                                    emptyText = "暂无在借图书",
+                                    records = state.current,
+                                )
+                            }
+                            item(key = "history_section") {
+                                BorrowSection(
+                                    title = "借阅历史",
+                                    footer = "共 ${state.history.size} 条",
+                                    icon = Icons.Rounded.Book,
+                                    badgeShape = ExpressiveShapeKind.ARCH,
+                                    tone = ExpressiveTone.WARNING,
+                                    accessibilityLabel = "已还",
+                                    emptyText = "暂无借阅历史",
+                                    records = state.history,
+                                )
+                            }
                         }
                     }
                 }
@@ -138,21 +252,34 @@ fun BorrowingScreen(
 }
 
 @Composable
-private fun RefreshErrorCard(message: String, onRetry: () -> Unit) {
-    val contentColor = ribbonContentColor(RibbonCardVariant.ERROR_CONTAINER)
-    RibbonCard(
-        variant = RibbonCardVariant.ERROR_CONTAINER,
-        radius = 28.dp,
-        padding = PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+private fun RefreshErrorBanner(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ExpressiveCard(
+        tone = ExpressiveTone.ERROR,
+        radius = 24.dp,
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = LocalContentColor.current,
+            )
+            Spacer(Modifier.width(10.dp))
             Text(
-                message,
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = contentColor,
+                color = LocalContentColor.current,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onRetry) { Text("重试") }
+            TextButton(onClick = onRetry) {
+                Text("重试", fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -162,42 +289,64 @@ private fun BorrowSection(
     title: String,
     footer: String,
     icon: ImageVector,
-    tone: RibbonTone,
+    badgeShape: ExpressiveShapeKind,
+    tone: ExpressiveTone,
     accessibilityLabel: String,
     emptyText: String,
     records: List<BorrowRecord>,
 ) {
-    val (bg, fg) = ribbonToneColors(tone, filled = true)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RibbonSectionTitle(
-            title,
-            trailing = {
-                ShapeBadge(
-                    shape = RibbonShape.COOKIE_8,
-                    size = 28.dp,
-                    color = bg,
-                    icon = icon,
-                    iconTint = fg,
-                    iconSizeFraction = 0.6f,
-                    modifier = Modifier.semantics { contentDescription = accessibilityLabel },
+        ExpressiveSegmentedColumn(
+            header = {
+                ExpressiveSectionHeader(
+                    title = title,
+                    count = records.size,
+                    countTone = tone,
+                    trailing = {
+                        ExpressiveShapeBadge(
+                            shape = badgeShape,
+                            size = 30.dp,
+                            tone = tone,
+                            filled = true,
+                            icon = icon,
+                            iconFraction = 0.56f,
+                            modifier = Modifier.semantics { contentDescription = accessibilityLabel },
+                        )
+                    },
                 )
             },
-        )
-        RibbonListCard {
+        ) {
             if (records.isEmpty()) {
-                Text(
-                    emptyText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-                )
+                ExpressiveCard(
+                    tone = ExpressiveTone.SURFACE_LOW,
+                    radius = 24.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = emptyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             } else {
-                records.forEach { record -> BorrowRecordRow(record) }
+                records.forEachIndexed { index, record ->
+                    BorrowRecordRow(
+                        index = index,
+                        count = records.size,
+                        record = record,
+                        icon = icon,
+                        badgeShape = badgeShape,
+                        tone = tone,
+                        accessibilityLabel = accessibilityLabel,
+                    )
+                }
             }
         }
         Text(
-            footer,
+            text = footer,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -206,7 +355,15 @@ private fun BorrowSection(
 }
 
 @Composable
-private fun BorrowRecordRow(record: BorrowRecord) {
+private fun BorrowRecordRow(
+    index: Int,
+    count: Int,
+    record: BorrowRecord,
+    icon: ImageVector,
+    badgeShape: ExpressiveShapeKind,
+    tone: ExpressiveTone,
+    accessibilityLabel: String,
+) {
     val title = record.title.takeIf { it.isNotBlank() } ?: "未知书名"
     val returned = record.returnedAt?.takeIf { it.isNotBlank() }
     val detail = buildString {
@@ -217,23 +374,21 @@ private fun BorrowRecordRow(record: BorrowRecord) {
             append(returned)
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            detail,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    ExpressiveSegmentedRow(
+        index = index,
+        count = count,
+        title = title,
+        subtitle = detail,
+        leadingContent = {
+            ExpressiveShapeBadge(
+                shape = badgeShape,
+                size = 40.dp,
+                tone = tone,
+                filled = true,
+                icon = icon,
+                iconFraction = 0.52f,
+                modifier = Modifier.semantics { contentDescription = accessibilityLabel },
+            )
+        },
+    )
 }

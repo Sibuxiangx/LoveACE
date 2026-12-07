@@ -3,7 +3,6 @@ package tech.loveace.appv3
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -11,23 +10,38 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
-import androidx.compose.ui.layout.ContentScale
-import tech.loveace.appv3.ui.md3e.RibbonShape
-import tech.loveace.appv3.ui.md3e.ShapeBadge
-
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,15 +54,21 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import tech.loveace.appv3.analytics.Analytics
 import tech.loveace.appv3.diagnostics.LoginDiagnostics
+import tech.loveace.appv3.service.CourseNotificationService
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveSnackHost
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.LocalExpressiveSnack
+import tech.loveace.appv3.ui.designsystem.rememberExpressiveSnackController
 import tech.loveace.appv3.ui.navigation.*
 import tech.loveace.appv3.ui.screen.*
-import tech.loveace.appv3.ui.screen.landscape.LandscapeLoginScreen
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.theme.RibbonTheme
 import tech.loveace.appv3.ui.theme.ThemeViewModel
 import tech.loveace.appv3.ui.viewmodel.AuthState
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
-import tech.loveace.appv3.service.CourseNotificationService
-import tech.loveace.appv3.ui.screen.UpdateDialog
+import tech.loveace.appv3.ui.viewmodel.LaborClubViewModel
 import tech.loveace.appv3.ui.viewmodel.OtaViewModel
 import tech.loveace.appv3.util.AppLogger
 import tech.loveace.appv3.widget.WidgetSyncHelper
@@ -56,6 +76,7 @@ import tech.loveace.appv3.widget.WidgetSyncHelper
 class MainActivity : FragmentActivity() {
     val pendingWidgetNav = mutableStateOf<String?>(null)
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -66,7 +87,7 @@ class MainActivity : FragmentActivity() {
         handleWidgetIntent(intent)
 
         // 请求设备支持的最高刷新率（120Hz / 90Hz 等）
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             display?.supportedModes
                 ?.maxByOrNull { it.refreshRate }
                 ?.let { preferredMode ->
@@ -75,6 +96,7 @@ class MainActivity : FragmentActivity() {
                     }
                 }
         } else {
+            @Suppress("DEPRECATION")
             window.attributes = window.attributes.also {
                 it.preferredRefreshRate = 120f
             }
@@ -82,7 +104,11 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val themeViewModel: ThemeViewModel = viewModel()
-            RibbonTheme(themeViewModel) {
+            val windowSizeClass = calculateWindowSizeClass(this)
+            RibbonTheme(
+                themeViewModel = themeViewModel,
+                windowWidthSizeClass = windowSizeClass.widthSizeClass,
+            ) {
                 RibbonApp(themeViewModel = themeViewModel)
             }
         }
@@ -115,17 +141,15 @@ fun RibbonApp(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val snackController = rememberExpressiveSnackController()
     val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val activity = context as? MainActivity
     val widgetNavTarget by (activity?.pendingWidgetNav ?: remember { mutableStateOf(null) })
     var widgetScheduleNav by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { authViewModel.restoreSession() }
-
-    // Silent OTA check on launch
     LaunchedEffect(Unit) { otaViewModel.checkForUpdate(silent = true) }
 
-    // Global announcement/update host. The ViewModel enforces force OTA -> announcement -> optional OTA.
     if (otaState.showAnnouncementDialog && otaState.announcement != null) {
         AnnouncementDialog(otaState.announcement!!, otaViewModel)
     } else if (otaState.showUpdateDialog && otaState.updateInfo != null) {
@@ -145,7 +169,6 @@ fun RibbonApp(
                     activity?.intent?.removeExtra("navigate_to")
                     widgetScheduleNav = true
                 }
-                // Android 13+ 常驻通知需要 POST_NOTIFICATIONS；未授权时申请一次，拒绝不影响同步
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) {
@@ -171,7 +194,6 @@ fun RibbonApp(
         }
     }
 
-    // 处理 onNewIntent：App 已在前台且已登录时，点击小组件直接跳转
     LaunchedEffect(widgetNavTarget) {
         if (widgetNavTarget == "schedule" && authState.state == AuthState.Authenticated) {
             activity?.pendingWidgetNav?.value = null
@@ -180,7 +202,6 @@ fun RibbonApp(
         }
     }
 
-    // 每次 App 进入前台时刷新 widget
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             Log.d("MainActivity", "App resumed, refreshing widgets")
@@ -194,7 +215,6 @@ fun RibbonApp(
         }
     }
 
-    // 常驻通知服务：根据设置项启停
     val themeConfig by themeViewModel.themeConfig.collectAsStateWithLifecycle()
     LaunchedEffect(themeConfig.courseNotificationEnabled) {
         if (themeConfig.courseNotificationEnabled) {
@@ -204,153 +224,183 @@ fun RibbonApp(
         }
     }
 
-    // 初始显示 Splash（加载中），根据认证结果导航
-    val startDest: Any = SplashRoute
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
-    NavHost(navController = navController, startDestination = startDest) {
-        composable<SplashRoute> {
-            // 简单的启动加载页
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
+    CompositionLocalProvider(LocalExpressiveSnack provides snackController) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface),
+        ) {
+            NavHost(
+                navController = navController,
+                startDestination = SplashRoute,
+                enterTransition = {
+                    slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = spatialSpec,
+                        initialOffset = { it / 6 },
+                    ) + fadeIn(animationSpec = effectsSpec)
+                },
+                exitTransition = {
+                    scaleOut(targetScale = 0.96f) + fadeOut(animationSpec = effectsSpec)
+                },
+                popEnterTransition = {
+                    scaleIn(initialScale = 0.96f) + fadeIn(animationSpec = effectsSpec)
+                },
+                popExitTransition = {
+                    slideOutOfContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = spatialSpec,
+                        targetOffset = { it / 6 },
+                    ) + fadeOut(animationSpec = effectsSpec)
+                },
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ShapeBadge(
-                        shape = RibbonShape.COOKIE_8,
-                        size = 80.dp,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                composable<SplashRoute>(
+                    enterTransition = { fadeIn(effectsSpec) },
+                    exitTransition = { fadeOut(effectsSpec) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.logo),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            ExpressiveShapeBadge(
+                                shape = ExpressiveShapeKind.COOKIE_9,
+                                size = 96.dp,
+                                tone = ExpressiveTone.SURFACE_HIGH,
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.logo),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                            Spacer(Modifier.height(28.dp))
+                            ExpressiveLoadingIndicator(
+                                modifier = Modifier.size(52.dp),
+                                contained = true,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = "正在连接校园服务...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(24.dp))
-                    AppCircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        color = MaterialTheme.colorScheme.primary,
+                }
+
+                composable<LoginRoute>(
+                    enterTransition = { fadeIn(effectsSpec) },
+                    exitTransition = { fadeOut(effectsSpec) },
+                ) {
+                    val remembered = authViewModel.getRememberedCredentials()
+                    LoginScreen(
+                        uiState = authState,
+                        rememberedCredentials = remembered,
+                        onLogin = { uid, ec, pwd, code -> authViewModel.login(uid, ec, pwd, code) },
+                        onUserIdChanged = { authViewModel.onUserIdChanged(it) },
+                        onQuickLogin = { authViewModel.restoreSession() },
+                        onSwitchUser = { authViewModel.clearSavedCredentials() },
+                        diagnosticsAvailable = diagnosticsAvailable,
+                        diagnosticsUpload = diagnosticsUpload,
+                        diagnosticsAttemptCount = { authViewModel.diagnosticsAttemptCount() },
+                        onUploadDiagnostics = { authViewModel.uploadLoginDiagnostics() },
+                        onDismissDiagnosticsUpload = { authViewModel.dismissDiagnosticsUpload() },
+                        onDismissPasswordChange = { authViewModel.dismissPasswordChange() },
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "正在连接...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                }
+
+                composable<MainRoute>(
+                    enterTransition = { fadeIn(effectsSpec) },
+                    exitTransition = { fadeOut(effectsSpec) },
+                ) {
+                    MainShell(
+                        authViewModel = authViewModel,
+                        themeViewModel = themeViewModel,
+                        otaViewModel = otaViewModel,
+                        onNavigateToDetail = { route -> navController.navigate(route) },
+                        navigateToSchedule = widgetScheduleNav,
+                        onScheduleNavigated = { widgetScheduleNav = false },
+                    )
+                }
+
+                composable<ScoresRoute> {
+                    ScoresScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<ExamRoute> {
+                    ExamScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<YKTRoute> {
+                    YKTScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<ElectricityRoute> {
+                    ElectricityScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<CompetitionRoute> {
+                    CompetitionScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<LaborClubRoute> {
+                    LaborClubScreen(
+                        authViewModel,
+                        onBack = { navController.popBackStack() },
+                        onNavigateToScan = { navController.navigate(QRScanRoute) },
+                    )
+                }
+                composable<ScheduleRoute> {
+                    ScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<SemesterScheduleRoute> {
+                    SemesterScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<PlanRoute> {
+                    PlanScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<CourseScheduleRoute> {
+                    CourseScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<FreeClassroomRoute> {
+                    FreeClassroomScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<RepairRoute> {
+                    RepairScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<TeacherEvaluationRoute> {
+                    TeacherEvaluationScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<AccessRecordsRoute> {
+                    AccessRecordsScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<BorrowingRoute> {
+                    BorrowingScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<MailPasswordRoute> {
+                    MailPasswordScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<QRScanRoute> { backStackEntry ->
+                    val parentEntry = remember(backStackEntry) {
+                        runCatching { navController.getBackStackEntry(LaborClubRoute) }
+                            .getOrElse { navController.getBackStackEntry(MainRoute) }
+                    }
+                    val laborVm: LaborClubViewModel = viewModel(parentEntry)
+                    QRScanScreen(
+                        onBack = { navController.popBackStack() },
+                        onScanned = { qrData ->
+                            laborVm.scanSignIn(qrData)
+                            navController.popBackStack()
+                        },
                     )
                 }
             }
-        }
 
-        composable<LoginRoute> {
-            val remembered = authViewModel.getRememberedCredentials()
-            val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-            
-            if (isLandscape) {
-                LandscapeLoginScreen(
-                    uiState = authState,
-                    rememberedCredentials = remembered,
-                    onLogin = { uid, ec, pwd, code -> authViewModel.login(uid, ec, pwd, code) },
-                    onUserIdChanged = { authViewModel.onUserIdChanged(it) },
-                    onQuickLogin = { authViewModel.restoreSession() },
-                    onSwitchUser = { authViewModel.clearSavedCredentials() },
-                    diagnosticsAvailable = diagnosticsAvailable,
-                    diagnosticsUpload = diagnosticsUpload,
-                    diagnosticsAttemptCount = { authViewModel.diagnosticsAttemptCount() },
-                    onUploadDiagnostics = { authViewModel.uploadLoginDiagnostics() },
-                    onDismissDiagnosticsUpload = { authViewModel.dismissDiagnosticsUpload() },
-                    onDismissPasswordChange = { authViewModel.dismissPasswordChange() },
-                )
-            } else {
-                LoginScreen(
-                    uiState = authState,
-                    rememberedCredentials = remembered,
-                    onLogin = { uid, ec, pwd, code -> authViewModel.login(uid, ec, pwd, code) },
-                    onUserIdChanged = { authViewModel.onUserIdChanged(it) },
-                    onQuickLogin = { authViewModel.restoreSession() },
-                    onSwitchUser = { authViewModel.clearSavedCredentials() },
-                    diagnosticsAvailable = diagnosticsAvailable,
-                    diagnosticsUpload = diagnosticsUpload,
-                    diagnosticsAttemptCount = { authViewModel.diagnosticsAttemptCount() },
-                    onUploadDiagnostics = { authViewModel.uploadLoginDiagnostics() },
-                    onDismissDiagnosticsUpload = { authViewModel.dismissDiagnosticsUpload() },
-                    onDismissPasswordChange = { authViewModel.dismissPasswordChange() },
-                )
-            }
-        }
-
-        composable<MainRoute> {
-            MainShell(
-                authViewModel = authViewModel,
-                themeViewModel = themeViewModel,
-                otaViewModel = otaViewModel,
-                onNavigateToDetail = { route -> navController.navigate(route) },
-                navigateToSchedule = widgetScheduleNav,
-                onScheduleNavigated = { widgetScheduleNav = false },
-            )
-        }
-
-        composable<ScoresRoute> {
-            ScoresScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<ExamRoute> {
-            ExamScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<YKTRoute> {
-            YKTScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<ElectricityRoute> {
-            ElectricityScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<CompetitionRoute> {
-            CompetitionScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<LaborClubRoute> {
-            LaborClubScreen(
-                authViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToScan = { navController.navigate(QRScanRoute) },
-            )
-        }
-        composable<ScheduleRoute> {
-            ScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<SemesterScheduleRoute> {
-            SemesterScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<PlanRoute> {
-            PlanScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<CourseScheduleRoute> {
-            CourseScheduleScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<FreeClassroomRoute> {
-            FreeClassroomScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<RepairRoute> {
-            RepairScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<TeacherEvaluationRoute> {
-            TeacherEvaluationScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<AccessRecordsRoute> {
-            AccessRecordsScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<BorrowingRoute> {
-            BorrowingScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<MailPasswordRoute> {
-            MailPasswordScreen(authViewModel, onBack = { navController.popBackStack() })
-        }
-        composable<QRScanRoute> {
-            val parentEntry = remember(it) { navController.getBackStackEntry(LaborClubRoute) }
-            val laborVm: tech.loveace.appv3.ui.viewmodel.LaborClubViewModel = viewModel(parentEntry)
-            QRScanScreen(
-                onBack = { navController.popBackStack() },
-                onScanned = { qrData ->
-                    laborVm.scanSignIn(qrData)
-                    navController.popBackStack()
-                },
+            ExpressiveSnackHost(
+                controller = snackController,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

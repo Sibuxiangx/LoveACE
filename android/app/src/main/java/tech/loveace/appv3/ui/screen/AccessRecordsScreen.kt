@@ -1,7 +1,6 @@
 package tech.loveace.appv3.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,26 +11,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -42,29 +44,38 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import tech.loveace.appv3.data.model.AccessDirection
 import tech.loveace.appv3.data.model.AccessKind
-import tech.loveace.appv3.data.model.AccessRange
 import tech.loveace.appv3.data.model.AccessRecord
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
-import tech.loveace.appv3.ui.md3e.RibbonCard
-import tech.loveace.appv3.ui.md3e.RibbonCardVariant
-import tech.loveace.appv3.ui.md3e.RibbonListCard
-import tech.loveace.appv3.ui.md3e.RibbonSectionTitle
-import tech.loveace.appv3.ui.md3e.RibbonShape
-import tech.loveace.appv3.ui.md3e.RibbonSlotGrid
-import tech.loveace.appv3.ui.md3e.RibbonState
-import tech.loveace.appv3.ui.md3e.RibbonStateKind
-import tech.loveace.appv3.ui.md3e.RibbonTone
-import tech.loveace.appv3.ui.md3e.ShapeBadge
-import tech.loveace.appv3.ui.md3e.ribbonContentColor
-import tech.loveace.appv3.ui.md3e.ribbonToneColors
+import tech.loveace.appv3.data.model.AccessRange
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveFilterStrip
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressivePullToRefreshBox
+import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedSelector
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.ReadableContentBox
+import tech.loveace.appv3.ui.designsystem.SegmentedListSkeleton
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.designsystem.expressiveSegmentedItems
 import tech.loveace.appv3.ui.viewmodel.AccessRecordsViewModel
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
+
+private data class AccessRecordsSnapshot(
+    val records: List<AccessRecord>,
+    val total: Int,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccessRecordsScreen(
     authViewModel: AuthViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     vm: AccessRecordsViewModel = viewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -74,102 +85,186 @@ fun AccessRecordsScreen(
         vm.load()
     }
 
+    // 仅针对当前 (kind, range) 缓存上次成功加载的列表，刷新失败时保留列表并展示行内错误横幅；
+    // 切换门禁类型或时间范围时自动清空，不串用旧查询结果。
+    var cachedSnapshot by remember(state.kind, state.range) {
+        mutableStateOf<AccessRecordsSnapshot?>(null)
+    }
+    LaunchedEffect(state.kind, state.range, state.loaded, state.records, state.total) {
+        if (state.loaded) {
+            cachedSnapshot = if (state.records.isNotEmpty()) {
+                AccessRecordsSnapshot(records = state.records, total = state.total)
+            } else {
+                null
+            }
+        }
+    }
+
+    val hasCachedForRefresh = !state.loaded && cachedSnapshot != null
+    val displayRecords = if (state.loaded) state.records else cachedSnapshot?.records.orEmpty()
+    val displayTotal = if (state.loaded) state.total else cachedSnapshot?.total ?: 0
+    val isRefreshing = state.isLoading && hasCachedForRefresh
+
+    val kindOptions = remember {
+        listOf(
+            AccessKind.DORMITORY to "宿舍门禁",
+            AccessKind.LIBRARY to "图书馆门禁",
+        )
+    }
+    val rangeOptions = remember {
+        AccessRange.entries.map { it to it.title }
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("门禁查询") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-                    }
+            ExpressiveTopAppBar(
+                title = "门禁查询",
+                onBack = onBack,
+                actions = {
+                    ExpressiveIconAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新",
+                        onClick = { vm.load() },
+                        enabled = !state.isLoading && !state.needsLogin,
+                    )
                 },
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ExpressivePullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { vm.load() },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    val kinds = AccessKind.entries
-                    kinds.forEachIndexed { index, kind ->
-                        SegmentedButton(
-                            selected = state.kind == kind,
-                            onClick = { vm.selectKind(kind) },
-                            shape = SegmentedButtonDefaults.itemShape(index, kinds.size),
-                        ) {
-                            Text(kind.title)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RibbonSlotGrid(
-                        options = AccessRange.entries.map { it to it.title },
-                        selected = setOf(state.range),
-                        columns = AccessRange.entries.size,
-                        onToggle = { vm.selectRange(it) },
-                    )
-                    Text(
-                        "默认只查本周。需要更早的记录，可以在这里调整查询时间。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 6.dp),
-                    )
-                }
-            }
-
-            if (state.kind == AccessKind.DORMITORY) {
-                item { DormDelayBanner() }
-            }
-
-            when {
-                state.needsLogin -> item {
-                    RibbonState(kind = RibbonStateKind.LOGIN, title = "请先登录")
-                }
-                !state.loaded && state.isLoading -> item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                        AppCircularProgressIndicator(modifier = Modifier.size(48.dp))
-                    }
-                }
-                !state.loaded && state.error != null -> item {
-                    RibbonState(
-                        kind = RibbonStateKind.ERROR,
-                        title = "无法加载门禁记录",
-                        description = state.error,
-                        actionText = "重试",
-                        onAction = vm::retry,
-                    )
-                }
-                state.loaded && state.records.isEmpty() -> item {
-                    RibbonState(
-                        kind = RibbonStateKind.EMPTY,
-                        title = "暂无门禁记录",
-                        description = "${state.range.title}没有刷卡记录。",
-                    )
-                }
-                state.loaded -> {
-                    item {
-                        RibbonSectionTitle("${state.kind.title}门禁")
-                    }
-                    item {
-                        RibbonListCard {
-                            state.records.forEach { record -> AccessRecordRow(record) }
-                        }
-                    }
-                    item {
-                        LoadMoreFooter(
-                            shownCount = state.records.size,
-                            total = state.total,
-                            isLoadingMore = state.isLoadingMore,
-                            loadMoreError = state.loadMoreError,
-                            onLoadMore = vm::loadMore,
-                            onRetry = vm::retry,
+            ReadableContentBox(
+                maxWidth = 760.dp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = expressiveListBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "kind_selector") {
+                        ExpressiveSegmentedSelector(
+                            options = kindOptions,
+                            selected = state.kind,
+                            onSelect = vm::selectKind,
+                            iconFor = { kind ->
+                                when (kind) {
+                                    AccessKind.DORMITORY -> Icons.Rounded.MeetingRoom
+                                    AccessKind.LIBRARY -> Icons.AutoMirrored.Rounded.MenuBook
+                                }
+                            },
                         )
+                    }
+
+                    item(key = "range_filter") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ExpressiveFilterStrip(
+                                options = rangeOptions,
+                                selected = state.range,
+                                onSelect = vm::selectRange,
+                                contentPadding = PaddingValues(horizontal = 0.dp),
+                            )
+                            Text(
+                                text = "默认只查本周。需要更早的记录，可以在这里调整查询时间。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
+                    }
+
+                    if (state.kind == AccessKind.DORMITORY) {
+                        item(key = "dorm_delay_notice") {
+                            DormDelayBanner()
+                        }
+                    }
+
+                    when {
+                        state.needsLogin -> item(key = "needs_login") {
+                            ExpressiveStateView(
+                                kind = ExpressiveStateKind.LOGIN,
+                                title = "请先登录",
+                            )
+                        }
+
+                        !state.loaded && state.isLoading && !hasCachedForRefresh -> item(key = "loading_skeleton") {
+                            SegmentedListSkeleton(rows = 6, showLeading = false)
+                        }
+
+                        !state.loaded && state.error != null && !hasCachedForRefresh -> item(key = "initial_error") {
+                            ExpressiveStateView(
+                                kind = ExpressiveStateKind.ERROR,
+                                title = "无法加载门禁记录",
+                                description = state.error,
+                                actionText = "重试",
+                                onAction = vm::retry,
+                            )
+                        }
+
+                        state.loaded && state.records.isEmpty() -> item(key = "empty_state") {
+                            ExpressiveStateView(
+                                kind = ExpressiveStateKind.EMPTY,
+                                title = "暂无门禁记录",
+                                description = "${state.range.title}没有刷卡记录。",
+                            )
+                        }
+
+                        displayRecords.isNotEmpty() -> {
+                            if (!state.loaded && state.error != null) {
+                                item(key = "refresh_error_banner") {
+                                    AccessInlineErrorBanner(
+                                        message = state.error!!,
+                                        onRetry = vm::retry,
+                                    )
+                                }
+                            }
+
+                            item(key = "section_header") {
+                                ExpressiveSectionHeader(
+                                    title = "${state.kind.title}门禁",
+                                    count = displayTotal,
+                                    countTone = if (state.kind == AccessKind.DORMITORY) {
+                                        ExpressiveTone.PRIMARY
+                                    } else {
+                                        ExpressiveTone.SECONDARY
+                                    },
+                                )
+                            }
+
+                            expressiveSegmentedItems(
+                                items = displayRecords,
+                                key = { index, record -> "${record.id}_$index" },
+                            ) { index, count, record ->
+                                AccessRecordRow(
+                                    index = index,
+                                    count = count,
+                                    record = record,
+                                )
+                            }
+
+                            item(key = "load_more_footer") {
+                                LoadMoreFooter(
+                                    shownCount = displayRecords.size,
+                                    total = displayTotal,
+                                    canLoadMore = state.loaded && displayRecords.size < displayTotal,
+                                    isLoadingMore = state.isLoadingMore,
+                                    isRefreshing = isRefreshing,
+                                    loadMoreError = state.loadMoreError,
+                                    onLoadMore = vm::loadMore,
+                                    onRetry = vm::retry,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -179,65 +274,92 @@ fun AccessRecordsScreen(
 
 @Composable
 private fun DormDelayBanner() {
-    RibbonCard(
-        variant = RibbonCardVariant.WARNING_CONTAINER,
-        radius = 28.dp,
-        padding = PaddingValues(16.dp),
+    ExpressiveCard(
+        tone = ExpressiveTone.WARNING,
+        radius = 24.dp,
+        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Icon(
-                Icons.Filled.AccessTime,
+                imageVector = Icons.Rounded.AccessTime,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = ribbonContentColor(RibbonCardVariant.WARNING_CONTAINER),
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(20.dp),
+                tint = LocalContentColor.current,
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                "宿舍门禁数据有延迟同步，刚刷的记录可能过一段时间才会出现，结果以学校系统为准。",
+                text = "宿舍门禁数据有延迟同步，刚刷的记录可能过一段时间才会出现，结果以学校系统为准。",
                 style = MaterialTheme.typography.bodyMedium,
-                color = ribbonContentColor(RibbonCardVariant.WARNING_CONTAINER),
+                color = LocalContentColor.current,
             )
         }
     }
 }
 
 @Composable
-private fun AccessRecordRow(record: AccessRecord) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun AccessInlineErrorBanner(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    ExpressiveCard(
+        tone = ExpressiveTone.ERROR,
+        radius = 24.dp,
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                record.time,
-                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = LocalContentColor.current,
             )
+            Spacer(Modifier.width(10.dp))
             Text(
-                record.detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current,
+                modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = onRetry) {
+                Text("重试", fontWeight = FontWeight.SemiBold)
+            }
         }
-        record.direction?.let { DirectionBadge(it) }
     }
+}
+
+@Composable
+private fun AccessRecordRow(
+    index: Int,
+    count: Int,
+    record: AccessRecord,
+) {
+    ExpressiveSegmentedRow(
+        index = index,
+        count = count,
+        title = record.time,
+        subtitle = record.detail.takeIf { it.isNotBlank() },
+        trailingContent = record.direction?.let { direction ->
+            { DirectionBadge(direction) }
+        },
+    )
 }
 
 @Composable
 private fun DirectionBadge(direction: AccessDirection) {
     val (label, icon, tone) = when (direction) {
-        AccessDirection.ENTRY -> Triple("进", Icons.AutoMirrored.Filled.Login, RibbonTone.SUCCESS)
-        AccessDirection.EXIT -> Triple("出", Icons.AutoMirrored.Filled.Logout, RibbonTone.WARNING)
+        AccessDirection.ENTRY -> Triple("进", Icons.AutoMirrored.Rounded.Login, ExpressiveTone.SUCCESS)
+        AccessDirection.EXIT -> Triple("出", Icons.AutoMirrored.Rounded.Logout, ExpressiveTone.WARNING)
     }
-    val (bg, fg) = ribbonToneColors(tone, filled = true)
-    ShapeBadge(
-        shape = RibbonShape.CLOVER_4,
-        size = 36.dp,
-        color = bg,
+    ExpressivePillTag(
+        text = label,
+        tone = tone,
+        filled = true,
         icon = icon,
-        iconTint = fg,
+        shape = CircleShape,
         modifier = Modifier.semantics { contentDescription = label },
     )
 }
@@ -246,31 +368,44 @@ private fun DirectionBadge(direction: AccessDirection) {
 private fun LoadMoreFooter(
     shownCount: Int,
     total: Int,
+    canLoadMore: Boolean,
     isLoadingMore: Boolean,
+    isRefreshing: Boolean,
     loadMoreError: String?,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (shownCount < total) {
-            Button(onClick = onLoadMore, enabled = !isLoadingMore) {
+        if (loadMoreError != null) {
+            AccessInlineErrorBanner(
+                message = loadMoreError,
+                onRetry = onRetry,
+            )
+        }
+        if (canLoadMore) {
+            Button(
+                onClick = onLoadMore,
+                enabled = !isLoadingMore && !isRefreshing,
+                shape = CircleShape,
+            ) {
+                if (isLoadingMore) {
+                    ExpressiveLoadingIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text("加载更多", fontWeight = FontWeight.SemiBold)
             }
         }
-        if (loadMoreError != null) {
-            Text(
-                loadMoreError,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            TextButton(onClick = onRetry) { Text("重试") }
-        }
         Text(
-            "已显示 $shownCount 条，共 $total 条",
+            text = "已显示 $shownCount 条，共 $total 条",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

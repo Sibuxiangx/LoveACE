@@ -1,56 +1,139 @@
 package tech.loveace.appv3.ui.screen
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import tech.loveace.appv3.R
-import tech.loveace.appv3.ui.components.SectionTitle
-import tech.loveace.appv3.ui.components.QqGroupSettingsRow
-import tech.loveace.appv3.ui.components.AppLinearProgressIndicator
-import tech.loveace.appv3.ui.theme.*
-import tech.loveace.appv3.service.CourseNotificationService
 import tech.loveace.appv3.service.AppAnnouncement
+import tech.loveace.appv3.service.CourseNotificationService
+import tech.loveace.appv3.service.OtaService
+import tech.loveace.appv3.service.QqGroupManifest
+import tech.loveace.appv3.service.QqGroupService
+import tech.loveace.appv3.service.UpdateInfo
+import tech.loveace.appv3.ui.components.CropShape
+import tech.loveace.appv3.ui.components.ImageCropDialog
+import tech.loveace.appv3.ui.components.QqGroupPopup
+import tech.loveace.appv3.ui.designsystem.AdaptiveTwoPane
+import tech.loveace.appv3.ui.designsystem.ExpressiveArrival
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressiveLinearProgress
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedColumn
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedSelector
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.HeroCard
+import tech.loveace.appv3.ui.designsystem.LocalExpressiveSnack
+import tech.loveace.appv3.ui.designsystem.LocalIsWideScreen
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.designsystem.rememberExpressiveHaptics
+import tech.loveace.appv3.ui.designsystem.rememberReduceMotion
+import tech.loveace.appv3.ui.navigation.MailPasswordRoute
+import tech.loveace.appv3.ui.theme.DarkMode
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
+import tech.loveace.appv3.ui.theme.RibbonNumeric
+import tech.loveace.appv3.ui.theme.ThemeConfig
+import tech.loveace.appv3.ui.theme.ThemePresets
+import tech.loveace.appv3.ui.theme.ThemeViewModel
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
 import tech.loveace.appv3.ui.viewmodel.OtaDialogMode
 import tech.loveace.appv3.ui.viewmodel.OtaViewModel
 import tech.loveace.appv3.ui.viewmodel.ProfileViewModel
-import tech.loveace.appv3.ui.navigation.MailPasswordRoute
 import tech.loveace.appv3.util.AppLogger
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,24 +150,76 @@ fun SettingsScreen(
     val themeConfig by themeViewModel.themeConfig.collectAsStateWithLifecycle()
     val profile by profileViewModel.state.collectAsStateWithLifecycle()
     val otaState by otaViewModel.state.collectAsStateWithLifecycle()
-    var showNicknameDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+    val isWide = LocalIsWideScreen.current
+    val snack = LocalExpressiveSnack.current
+    val bottomPadding = expressiveListBottomPadding(hasBottomNav = true)
+    val currentVersion = remember(context) { OtaService.getCurrentVersion(context) }
+
+    var showNicknameDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var showRewardDialog by remember { mutableStateOf(false) }
+    var showLicensesDialog by remember { mutableStateOf(false) }
+    var qqGroupManifest by remember { mutableStateOf<QqGroupManifest?>(null) }
+    var showQqGroupPopup by remember { mutableStateOf(false) }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+
+    LaunchedEffect(Unit) {
+        qqGroupManifest = QqGroupService.fetch()
+    }
+
+    otaState.noUpdateMessage?.let { msg ->
+        LaunchedEffect(msg) {
+            snack?.show(msg, icon = Icons.Rounded.Info)
+            delay(3000)
+            otaViewModel.clearMessage()
+        }
+    }
+
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             try {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
             } catch (_: Exception) {}
             pendingCropUri = uri
         }
     }
 
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            themeViewModel.setCourseNotification(true)
+            CourseNotificationService.start(context)
+        }
+    }
+
+    fun toggleCourseNotification(enabled: Boolean) {
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                themeViewModel.setCourseNotification(true)
+                CourseNotificationService.start(context)
+            }
+        } else {
+            themeViewModel.setCourseNotification(false)
+            CourseNotificationService.stop(context)
+        }
+    }
+
     // 头像裁切对话框
     if (pendingCropUri != null) {
-        tech.loveace.appv3.ui.components.ImageCropDialog(
+        ImageCropDialog(
             imageUri = pendingCropUri!!,
-            cropShape = tech.loveace.appv3.ui.components.CropShape.Circle,
+            cropShape = CropShape.Circle,
             onCropped = { croppedUri ->
                 profileViewModel.setAvatarUri(croppedUri.toString())
                 pendingCropUri = null
@@ -93,344 +228,574 @@ fun SettingsScreen(
         )
     }
 
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("我的") },
-            navigationIcon = {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    val leftPane: @Composable () -> Unit = {
+        ExpressiveArrival(order = 0) {
+            ProfileHeroCard(
+                nickname = profile.nickname,
+                userId = authState.userId,
+                avatarUri = profile.avatarUri,
+                onPickAvatar = { avatarPicker.launch("image/*") },
+                onEditNickname = { showNicknameDialog = true },
+            )
+        }
+
+        ExpressiveArrival(order = 1) {
+            AppearanceAndThemeCard(
+                themeConfig = themeConfig,
+                isWide = isWide,
+                onSelectPreset = { themeViewModel.setPreset(it) },
+                onSelectDarkMode = { themeViewModel.setDarkMode(it) },
+                onToggleDynamicColor = { themeViewModel.setDynamicColor(it) },
+            )
+        }
+    }
+
+    val rightPane: @Composable () -> Unit = {
+        // 账号与隐私
+        ExpressiveArrival(order = 2) {
+            ExpressiveSegmentedColumn(
+                header = { ExpressiveSectionHeader("账号与隐私") },
+            ) {
+                ExpressiveSegmentedRow(
+                    index = 0,
+                    count = 3,
+                    title = "企业邮箱初始密码",
+                    subtitle = "查看学校企业邮箱初始密码",
+                    icon = Icons.Rounded.Email,
+                    badgeShape = ExpressiveShapeKind.ARCH,
+                    badgeTone = ExpressiveTone.PRIMARY,
+                    chevron = true,
+                    onClick = { onNavigateToDetail(MailPasswordRoute) },
+                )
+                ExpressiveSegmentedRow(
+                    index = 1,
+                    count = 3,
+                    title = "导出运行日志",
+                    subtitle = "分享本地运行日志用于排查问题",
+                    icon = Icons.Rounded.Share,
+                    badgeShape = ExpressiveShapeKind.COOKIE_6,
+                    badgeTone = ExpressiveTone.SECONDARY,
+                    chevron = true,
+                    onClick = { AppLogger.shareLogFile(context) },
+                )
+                ExpressiveSegmentedRow(
+                    index = 2,
+                    count = 3,
+                    title = "清除运行日志",
+                    subtitle = "清理本地缓存的调试日志",
+                    icon = Icons.Rounded.DeleteOutline,
+                    badgeShape = ExpressiveShapeKind.COOKIE_7,
+                    badgeTone = ExpressiveTone.NEUTRAL,
+                    onClick = {
+                        AppLogger.clearLogs()
+                        snack?.show("已清除本地日志", icon = Icons.Rounded.DeleteOutline)
+                    },
+                )
+            }
+        }
+
+        // 通知与体验
+        ExpressiveArrival(order = 3) {
+            ExpressiveSegmentedColumn(
+                header = { ExpressiveSectionHeader("通知与体验") },
+            ) {
+                ExpressiveSegmentedRow(
+                    index = 0,
+                    count = 1,
+                    title = "常驻通知栏课程提示",
+                    subtitle = "在通知栏显示下一节课信息，上课时显示进度",
+                    icon = Icons.Rounded.NotificationsActive,
+                    badgeShape = ExpressiveShapeKind.CLOVER_4,
+                    badgeTone = ExpressiveTone.TERTIARY,
+                    trailingContent = {
+                        Switch(
+                            checked = themeConfig.courseNotificationEnabled,
+                            onCheckedChange = { toggleCourseNotification(it) },
+                        )
+                    },
+                    onClick = { toggleCourseNotification(!themeConfig.courseNotificationEnabled) },
+                )
+            }
+        }
+
+        // 交流与关于
+        ExpressiveArrival(order = 4) {
+            val hasQqGroup = qqGroupManifest != null
+            val aboutCount = if (hasQqGroup) 4 else 3
+            var rowIdx = 0
+
+            ExpressiveSegmentedColumn(
+                header = { ExpressiveSectionHeader("交流与关于") },
+            ) {
+                val manifest = qqGroupManifest
+                if (manifest != null) {
+                    ExpressiveSegmentedRow(
+                        index = rowIdx++,
+                        count = aboutCount,
+                        title = "加入交流群",
+                        subtitle = "${manifest.title} · 查看群号与二维码",
+                        icon = Icons.Rounded.Groups,
+                        badgeShape = ExpressiveShapeKind.COOKIE_9,
+                        badgeTone = ExpressiveTone.PRIMARY,
+                        chevron = true,
+                        onClick = { showQqGroupPopup = true },
+                    )
                 }
-            },
-        )
-    }) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // 用户资料卡片
-            ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+
+                ExpressiveSegmentedRow(
+                    index = rowIdx++,
+                    count = aboutCount,
+                    title = if (otaState.checking) "正在检查更新" else "检查更新",
+                    subtitle = otaState.noUpdateMessage ?: "当前版本 v$currentVersion",
+                    icon = Icons.Rounded.SystemUpdate,
+                    badgeShape = ExpressiveShapeKind.SUNNY,
+                    badgeTone = ExpressiveTone.SECONDARY,
+                    enabled = !otaState.checking,
+                    chevron = !otaState.checking,
+                    trailingContent = if (otaState.checking) {
+                        { ExpressiveLoadingIndicator(modifier = Modifier.size(22.dp)) }
+                    } else null,
+                    onClick = { otaViewModel.checkForUpdate(silent = false) },
+                )
+
+                ExpressiveSegmentedRow(
+                    index = rowIdx++,
+                    count = aboutCount,
+                    title = "赞赏开发者",
+                    subtitle = "如果觉得好用，可以请我喝杯咖啡 ☕",
+                    icon = Icons.Rounded.Favorite,
+                    badgeShape = ExpressiveShapeKind.HEART,
+                    badgeTone = ExpressiveTone.TERTIARY,
+                    chevron = true,
+                    onClick = { showRewardDialog = true },
+                )
+
+                ExpressiveSegmentedRow(
+                    index = rowIdx,
+                    count = aboutCount,
+                    title = "彩带小工具 v3",
+                    subtitle = "v$currentVersion · Material 3 Expressive · 开源许可",
+                    icon = Icons.Rounded.Code,
+                    badgeShape = ExpressiveShapeKind.FLOWER,
+                    badgeTone = ExpressiveTone.NEUTRAL,
+                    trailingContent = {
+                        ExpressivePillTag(
+                            text = "v$currentVersion",
+                            tone = ExpressiveTone.PRIMARY,
+                        )
+                    },
+                    chevron = true,
+                    onClick = { showLicensesDialog = true },
+                )
+            }
+        }
+
+        // 退出登录
+        ExpressiveArrival(order = 5) {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                tone = ExpressiveTone.ERROR,
+                filled = false,
+                radius = 24.dp,
+                pressedRadius = 16.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                onClick = { showLogoutDialog = true },
+            ) {
                 Row(
-                    Modifier.padding(20.dp).fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(68.dp)) {
-                        // 头像
-                        Box(
-                            Modifier.size(64.dp).clip(CircleShape)
-                                .clickable { avatarPicker.launch("image/*") },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (profile.avatarUri != null) {
-                                AsyncImage(
-                                    model = profile.avatarUri,
-                                    contentDescription = "头像",
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(R.drawable.logo),
-                                    contentDescription = "头像",
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            }
-                        }
-                        // 相机图标 - 置于头像右下外侧
-                        Box(
-                            Modifier.align(Alignment.BottomEnd).size(22.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                .clickable { avatarPicker.launch("image/*") },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    // 昵称 + 学号
+                    ExpressiveShapeBadge(
+                        shape = ExpressiveShapeKind.FLOWER,
+                        size = 42.dp,
+                        tone = ExpressiveTone.ERROR,
+                        filled = true,
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                    )
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            profile.nickname.ifEmpty { authState.userId.ifEmpty { "未设置昵称" } },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            text = "退出登录",
+                            style = MaterialTheme.typography.titleMediumEmphasized,
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(authState.userId, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    // 编辑昵称按钮
-                    IconButton(onClick = { showNicknameDialog = true }) {
-                        Icon(Icons.Default.Edit, "修改昵称",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // 主题色选择
-            SectionTitle("主题颜色")
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ThemePresets.ALL.forEach { option ->
-                            val isSelected = themeConfig.presetId == option.id
-                            // 选中 swatch 从圆 morph 成圆角方并放大（M3E 按压动效）
-                            val swatchCorner by animateDpAsState(
-                                if (isSelected) 14.dp else 22.dp,
-                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                                label = "swatchCorner",
-                            )
-                            val swatchScale by animateFloatAsState(
-                                if (isSelected) 1.08f else 1f,
-                                label = "swatchScale",
-                            )
-                            Box(
-                                modifier = Modifier.size(44.dp)
-                                    .graphicsLayer {
-                                        scaleX = swatchScale
-                                        scaleY = swatchScale
-                                    }
-                                    .clip(RoundedCornerShape(swatchCorner))
-                                    .background(Color(option.seedArgb))
-                                    .clickable { themeViewModel.setPreset(option.id) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (isSelected) {
-                                    Icon(Icons.Default.Check, null,
-                                        tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val selectedName = ThemePresets.byId(themeConfig.presetId).name
-                    Text(selectedName, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            // 深色模式
-            SectionTitle("外观")
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("深色模式", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(8.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        val modes = listOf(DarkMode.SYSTEM to "跟随系统", DarkMode.LIGHT to "浅色", DarkMode.DARK to "深色")
-                        modes.forEachIndexed { index, (mode, label) ->
-                            SegmentedButton(
-                                selected = themeConfig.darkMode == mode,
-                                onClick = { themeViewModel.setDarkMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                            ) { Text(label) }
-                        }
-                    }
-                }
-            }
-
-            // 动态取色
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Card(
-                    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    Row(Modifier.padding(20.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("壁纸动态取色", style = MaterialTheme.typography.titleSmall)
-                            Text("使用系统壁纸颜色（部分ROM不支持）",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = themeConfig.useDynamicColor, onCheckedChange = { themeViewModel.setDynamicColor(it) })
-                    }
-                }
-            }
-
-            // 账号
-            SectionTitle("账号")
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { onNavigateToDetail(MailPasswordRoute) }.padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Email, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(12.dp))
-                    Text("企业邮箱初始密码", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            // 常驻通知
-            SectionTitle("功能")
-            val notifPermissionLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission(),
-            ) { granted ->
-                if (granted) {
-                    themeViewModel.setCourseNotification(true)
-                    CourseNotificationService.start(context)
-                }
-            }
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Row(Modifier.padding(20.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("常驻通知栏课程提示", style = MaterialTheme.typography.titleSmall)
-                        Text("在通知栏显示下一节课信息，上课时显示进度",
+                        Text(
+                            text = "清除当前会话并返回登录页",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.82f),
+                        )
                     }
-                    Switch(
-                        checked = themeConfig.courseNotificationEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                                    != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    themeViewModel.setCourseNotification(true)
-                                    CourseNotificationService.start(context)
-                                }
-                            } else {
-                                themeViewModel.setCourseNotification(false)
-                                CourseNotificationService.stop(context)
-                            }
-                        },
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-
-            QqGroupSettingsRow()
-
-            // 关于
-            SectionTitle("关于")
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("彩带小工具 v3", style = MaterialTheme.typography.bodyLarge)
-                            Text("v${tech.loveace.appv3.service.OtaService.getCurrentVersion(context)} · Material 3 Expressive",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        FilledTonalButton(
-                            onClick = { otaViewModel.checkForUpdate(silent = false) },
-                            enabled = !otaState.checking,
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            if (otaState.checking) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Text(if (otaState.checking) "检查中" else "检查更新")
-                        }
-                    }
-                    // "已是最新版" 提示
-                    otaState.noUpdateMessage?.let { msg ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        LaunchedEffect(msg) {
-                            kotlinx.coroutines.delay(3000)
-                            otaViewModel.clearMessage()
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text("❤️ Created By LoveACE Team", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(16.dp))
-                    Text("赞赏开发者", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("如果觉得好用，可以请我喝杯咖啡 ☕",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    Image(
-                        painter = painterResource(R.drawable.mm_reward_qrcode),
-                        contentDescription = "赞赏码",
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-                            .clip(MaterialTheme.shapes.large),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-            }
-
-            // 日志
-            SectionTitle("日志")
-            Card(
-                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { AppLogger.shareLogFile(context) }, shape = MaterialTheme.shapes.large) {
-                        Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("导出日志")
-                    }
-                    OutlinedButton(onClick = { AppLogger.clearLogs() }, shape = MaterialTheme.shapes.large) {
-                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("清除日志")
-                    }
-                }
-            }
-
-            // 退出登录
-            Spacer(Modifier.height(8.dp))
-            FilledTonalButton(
-                onClick = { authViewModel.logout() },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, null)
-                Spacer(Modifier.width(8.dp))
-                Text("退出登录")
             }
         }
     }
 
-    // 昵称编辑对话框
+    Scaffold(
+        modifier = if (!isWide) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
+        topBar = {
+            ExpressiveTopAppBar(
+                title = "我的",
+                subtitle = if (!isWide) "个人资料 · 外观与偏好设置" else null,
+                onBack = onBack,
+                flexible = !isWide,
+                scrollBehavior = if (!isWide) scrollBehavior else null,
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) { padding ->
+        if (isWide) {
+            AdaptiveTwoPane(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 24.dp),
+                leftWeight = 0.44f,
+                rightWeight = 0.56f,
+                horizontalGap = 24.dp,
+                isWide = true,
+                first = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 8.dp, bottom = bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        leftPane()
+                    }
+                },
+                second = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 8.dp, bottom = bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        rightPane()
+                    }
+                },
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                leftPane()
+                rightPane()
+            }
+        }
+    }
+
     if (showNicknameDialog) {
         NicknameDialog(
             currentNickname = profile.nickname,
             onDismiss = { showNicknameDialog = false },
-            onConfirm = { profileViewModel.setNickname(it); showNicknameDialog = false },
+            onConfirm = {
+                profileViewModel.setNickname(it)
+                showNicknameDialog = false
+            },
+        )
+    }
+
+    if (showLogoutDialog) {
+        LogoutConfirmDialog(
+            onDismiss = { showLogoutDialog = false },
+            onConfirm = {
+                showLogoutDialog = false
+                authViewModel.logout()
+            },
+        )
+    }
+
+    if (showRewardDialog) {
+        RewardDeveloperDialog(onDismiss = { showRewardDialog = false })
+    }
+
+    if (showLicensesDialog) {
+        AboutLicensesDialog(
+            version = currentVersion,
+            onDismiss = { showLicensesDialog = false },
+        )
+    }
+
+    val currentGroup = qqGroupManifest
+    if (showQqGroupPopup && currentGroup != null) {
+        QqGroupPopup(
+            manifest = currentGroup,
+            onDismiss = { showQqGroupPopup = false },
         )
     }
 }
 
+@Composable
+private fun ProfileHeroCard(
+    nickname: String,
+    userId: String,
+    avatarUri: String?,
+    onPickAvatar: () -> Unit,
+    onEditNickname: () -> Unit,
+) {
+    val displayName = nickname.ifEmpty { userId.ifEmpty { "未设置昵称" } }
+
+    HeroCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.PRIMARY,
+        filled = false,
+        contentPadding = PaddingValues(22.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(74.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(70.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(onClick = onPickAvatar),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (avatarUri != null) {
+                        AsyncImage(
+                            model = avatarUri,
+                            contentDescription = "头像",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(R.drawable.logo),
+                            contentDescription = "头像",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClick = onPickAvatar),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CameraAlt,
+                        contentDescription = "更换头像",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(16.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (userId.isNotBlank()) {
+                    ExpressivePillTag(
+                        text = userId,
+                        tone = ExpressiveTone.SURFACE_LOW,
+                        icon = Icons.Rounded.Badge,
+                        shape = CircleShape,
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            ExpressiveIconAction(
+                icon = Icons.Rounded.Edit,
+                contentDescription = "修改昵称",
+                onClick = onEditNickname,
+                shape = ExpressiveShapeKind.COOKIE_7,
+                tone = ExpressiveTone.SURFACE_LOW,
+                size = 42.dp,
+            )
+        }
+    }
+}
 
 @Composable
-fun UpdateDialog(info: tech.loveace.appv3.service.UpdateInfo, vm: OtaViewModel) {
+private fun AppearanceAndThemeCard(
+    themeConfig: ThemeConfig,
+    isWide: Boolean,
+    onSelectPreset: (String) -> Unit,
+    onSelectDarkMode: (DarkMode) -> Unit,
+    onToggleDynamicColor: (Boolean) -> Unit,
+) {
+    val selectedPreset = ThemePresets.byId(themeConfig.presetId)
+    val reduceMotion = rememberReduceMotion()
+    val haptics = rememberExpressiveHaptics()
+
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.SURFACE_LOW,
+        radius = 28.dp,
+        contentPadding = PaddingValues(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_9,
+                size = 38.dp,
+                tone = ExpressiveTone.PRIMARY,
+                icon = Icons.Rounded.Palette,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "外观与主题",
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                )
+                Text(
+                    text = "色彩预设与深色模式",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ExpressivePillTag(
+                text = selectedPreset.name,
+                tone = ExpressiveTone.PRIMARY,
+                shape = CircleShape,
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ThemePresets.ALL.forEach { option ->
+                val isSelected = themeConfig.presetId == option.id
+                val scale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.08f else 1f,
+                    animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+                    label = "theme_swatch_scale_${option.id}",
+                )
+                val interactionSource = remember { MutableInteractionSource() }
+
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = ripple(bounded = false, radius = 24.dp),
+                            onClick = {
+                                if (!isSelected) {
+                                    haptics.tick()
+                                    onSelectPreset(option.id)
+                                }
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ExpressiveShapeBadge(
+                        shape = if (isSelected) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.CIRCLE,
+                        size = 46.dp,
+                        containerColor = Color(option.seedArgb),
+                        contentColor = Color.White,
+                        icon = if (isSelected) Icons.Rounded.Check else null,
+                        iconFraction = 0.46f,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = "深色模式",
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        ExpressiveSegmentedSelector(
+            options = listOf(
+                DarkMode.SYSTEM to "跟随系统",
+                DarkMode.LIGHT to "浅色",
+                DarkMode.DARK to "深色",
+            ),
+            selected = themeConfig.darkMode,
+            onSelect = onSelectDarkMode,
+            iconFor = if (isWide) {
+                { mode ->
+                    when (mode) {
+                        DarkMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                        DarkMode.LIGHT -> Icons.Rounded.LightMode
+                        DarkMode.DARK -> Icons.Rounded.DarkMode
+                    }
+                }
+            } else null,
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable { onToggleDynamicColor(!themeConfig.useDynamicColor) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "壁纸动态取色",
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                    )
+                    Text(
+                        text = "使用系统壁纸颜色（部分 ROM 不支持）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = themeConfig.useDynamicColor,
+                    onCheckedChange = onToggleDynamicColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateDialog(info: UpdateInfo, vm: OtaViewModel) {
     val otaState by vm.state.collectAsStateWithLifecycle()
     val mode = otaState.dialogMode
     val isDownloading = mode == OtaDialogMode.DOWNLOADING
@@ -439,70 +804,137 @@ fun UpdateDialog(info: tech.loveace.appv3.service.UpdateInfo, vm: OtaViewModel) 
         onDismissRequest = {
             if (!isDownloading && !info.forceUpdate) vm.dismissUpdateDialog()
         },
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            val (badgeShape, badgeTone, badgeIcon) = when (mode) {
+                OtaDialogMode.INFO -> Triple(
+                    ExpressiveShapeKind.COOKIE_9,
+                    ExpressiveTone.PRIMARY,
+                    Icons.Rounded.SystemUpdate,
+                )
+                OtaDialogMode.DOWNLOADING -> Triple(
+                    ExpressiveShapeKind.SUNNY,
+                    ExpressiveTone.PRIMARY,
+                    Icons.Rounded.Download,
+                )
+                OtaDialogMode.ERROR -> Triple(
+                    ExpressiveShapeKind.FLOWER,
+                    ExpressiveTone.ERROR,
+                    Icons.Rounded.ErrorOutline,
+                )
+            }
+            ExpressiveShapeBadge(
+                shape = badgeShape,
+                size = 52.dp,
+                tone = badgeTone,
+                icon = badgeIcon,
+            )
+        },
         title = {
             Text(
-                when (mode) {
+                text = when (mode) {
                     OtaDialogMode.INFO -> "发现新版本 v${info.latestVersion}"
                     OtaDialogMode.DOWNLOADING -> "正在下载更新"
                     OtaDialogMode.ERROR -> "更新失败"
                 },
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                textAlign = TextAlign.Center,
             )
         },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (mode) {
                     OtaDialogMode.INFO -> {
-                        Text("当前版本: v${info.currentVersion}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        info.latestBuild?.let { build ->
-                            Text("目标构建: $build",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ExpressivePillTag(
+                                text = "当前 v${info.currentVersion}",
+                                tone = ExpressiveTone.NEUTRAL,
+                                shape = CircleShape,
+                            )
+                            info.latestBuild?.let { build ->
+                                ExpressivePillTag(
+                                    text = "构建 $build",
+                                    tone = ExpressiveTone.SECONDARY,
+                                    shape = CircleShape,
+                                )
+                            }
                         }
                         if (info.content.isNotEmpty()) {
-                            Text(info.content, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = info.content,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                         if (info.changelog.isNotEmpty()) {
-                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                            Text("更新日志", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            info.changelog.forEach { entry ->
-                                Text("• ${entry.changes}",
-                                    style = MaterialTheme.typography.bodySmall)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "更新日志",
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                info.changelog.forEach { entry ->
+                                    Text(
+                                        text = "• ${entry.changes}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
                             }
                         }
                         if (info.forceUpdate) {
-                            Text("此版本为强制更新",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error)
+                            ExpressivePillTag(
+                                text = "此版本为强制更新",
+                                tone = ExpressiveTone.ERROR,
+                                shape = CircleShape,
+                            )
                         }
                     }
+
                     OtaDialogMode.DOWNLOADING -> {
-                        Spacer(Modifier.height(8.dp))
-                        AppLinearProgressIndicator(
+                        Spacer(Modifier.height(4.dp))
+                        ExpressiveLinearProgress(
                             progress = { otaState.downloadProgress },
-                            modifier = Modifier.fillMaxWidth().height(8.dp),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "${"%.0f".format(otaState.downloadProgress * 100)}%",
-                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
-                        Text("请勿关闭此页面",
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${"%.0f".format(otaState.downloadProgress * 100)}%",
+                            style = RibbonNumeric.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = "请勿关闭此页面",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            textAlign = TextAlign.Center,
+                        )
                     }
+
                     OtaDialogMode.ERROR -> {
-                        Text(otaState.downloadError ?: "未知错误",
+                        Text(
+                            text = otaState.downloadError ?: "未知错误",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error)
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -510,13 +942,19 @@ fun UpdateDialog(info: tech.loveace.appv3.service.UpdateInfo, vm: OtaViewModel) 
         confirmButton = {
             when (mode) {
                 OtaDialogMode.INFO -> {
-                    Button(onClick = { vm.startDownload() }) {
+                    Button(
+                        onClick = { vm.startDownload() },
+                        shape = CircleShape,
+                    ) {
                         Text(if (otaState.downloadedFile != null) "继续安装" else "立即更新")
                     }
                 }
                 OtaDialogMode.DOWNLOADING -> {}
                 OtaDialogMode.ERROR -> {
-                    Button(onClick = { vm.retryDownload() }) {
+                    Button(
+                        onClick = { vm.retryDownload() },
+                        shape = CircleShape,
+                    ) {
                         Text(if (otaState.downloadedFile != null) "重试安装" else "重试")
                     }
                 }
@@ -550,11 +988,29 @@ fun AnnouncementDialog(info: AppAnnouncement, vm: OtaViewModel) {
         onDismissRequest = {
             if (!info.requireConfirmation) vm.dismissAnnouncement()
         },
-        title = { Text(info.title.ifEmpty { "公告" }) },
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_7,
+                size = 52.dp,
+                tone = ExpressiveTone.SECONDARY,
+                icon = Icons.Rounded.Campaign,
+            )
+        },
+        title = {
+            Text(
+                text = info.title.ifEmpty { "公告" },
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                textAlign = TextAlign.Center,
+            )
+        },
         text = {
             Text(
-                info.content,
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                text = info.content,
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
@@ -562,26 +1018,230 @@ fun AnnouncementDialog(info: AppAnnouncement, vm: OtaViewModel) {
             Button(
                 onClick = { vm.dismissAnnouncement() },
                 enabled = !otaState.dismissingAnnouncement,
-            ) { Text("我知道了") }
+                shape = CircleShape,
+            ) {
+                Text("我知道了")
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NicknameDialog(
+    currentNickname: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(currentNickname) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.ARCH,
+                size = 50.dp,
+                tone = ExpressiveTone.PRIMARY,
+                icon = Icons.Rounded.Edit,
+            )
+        },
+        title = {
+            Text(
+                text = "修改昵称",
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("昵称") },
+                singleLine = true,
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                colors = OutlinedTextFieldDefaults.tonalColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                shape = CircleShape,
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
         },
     )
 }
 
 @Composable
-private fun NicknameDialog(currentNickname: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var text by remember { mutableStateOf(currentNickname) }
+private fun LogoutConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("修改昵称") },
-        text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                label = { Text("昵称") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.FLOWER,
+                size = 52.dp,
+                tone = ExpressiveTone.ERROR,
+                icon = Icons.AutoMirrored.Rounded.Logout,
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text("确定") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        title = {
+            Text(
+                text = "退出登录",
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        },
+        text = {
+            Text(
+                text = "退出后将清除当前登录会话，需要重新验证身份才能使用教务与校园服务。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("确认退出")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun RewardDeveloperDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.HEART,
+                size = 50.dp,
+                tone = ExpressiveTone.TERTIARY,
+                icon = Icons.Rounded.Favorite,
+            )
+        },
+        title = {
+            Text(
+                text = "赞赏开发者",
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "如果觉得好用，可以请我喝杯咖啡 ☕",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Image(
+                    painter = painterResource(R.drawable.mm_reward_qrcode),
+                    contentDescription = "赞赏码",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(22.dp)),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss, shape = CircleShape) {
+                Text("关闭")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AboutLicensesDialog(
+    version: String,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_9,
+                size = 52.dp,
+                tone = ExpressiveTone.PRIMARY,
+                icon = Icons.Rounded.Code,
+            )
+        },
+        title = {
+            Text(
+                text = "彩带小工具 v3",
+                style = MaterialTheme.typography.titleLargeEmphasized,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "v$version · Material 3 Expressive\n❤️ Created By LoveACE Team",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "主要开源组件",
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                    )
+                    Text(
+                        text = "• Jetpack Compose & Material 3 (Apache 2.0)\n" +
+                            "• OkHttp & Kotlinx Serialization (Apache 2.0)\n" +
+                            "• Coil Image Loader (Apache 2.0)\n" +
+                            "• Jsoup HTML Parser (MIT)\n" +
+                            "• ZXing Core & CameraX (Apache 2.0)\n" +
+                            "• Material Color Utilities (Apache 2.0)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss, shape = CircleShape) {
+                Text("关闭")
+            }
+        },
     )
 }

@@ -1,14 +1,49 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package tech.loveace.appv3.ui.components
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -17,14 +52,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedColumn
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 
 private enum class ExportState { Confirm, Exporting, Success, Failed }
 
 /**
- * M3 Expressive 导出对话框
+ * M3E 1.5 导出对话框
  *
  * 使用 BasicAlertDialog + AnimatedContent 实现状态间平滑过渡，
- * 配合 MotionScheme 动效和 Wavy 进度指示器。
+ * 配合 32dp 圆角容器、ExpressiveShapeBadge 徽章、ExpressiveSegmentedRow 导出项与 CircleShape 主按钮。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,8 +83,14 @@ fun ExportDialog(
         LaunchedEffect(Unit) {
             val result = withContext(Dispatchers.IO) { onExport() }
             result.fold(
-                onSuccess = { resultMessage = it; state = ExportState.Success },
-                onFailure = { resultMessage = it.message ?: "未知错误"; state = ExportState.Failed },
+                onSuccess = {
+                    resultMessage = it
+                    state = ExportState.Success
+                },
+                onFailure = {
+                    resultMessage = it.message ?: "未知错误"
+                    state = ExportState.Failed
+                },
             )
         }
     }
@@ -52,26 +100,24 @@ fun ExportDialog(
         properties = DialogProperties(dismissOnClickOutside = state != ExportState.Exporting),
     ) {
         Surface(
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
         ) {
             AnimatedContent(
                 targetState = state,
                 transitionSpec = {
-                    (fadeIn(tween(300)) +
-                        scaleIn(tween(300), initialScale = 0.92f))
-                        .togetherWith(
-                            fadeOut(tween(150)) +
-                                scaleOut(tween(150), targetScale = 0.92f)
-                        ).using(SizeTransform(clip = false))
+                    (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.94f))
+                        .togetherWith(fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f))
+                        .using(SizeTransform(clip = false))
                 },
                 contentAlignment = Alignment.Center,
                 label = "export-dialog-content",
             ) { targetState ->
                 when (targetState) {
                     ExportState.Confirm -> ConfirmContent(
-                        title, description,
+                        title = title,
+                        description = description,
                         onDismiss = onDismiss,
                         onConfirm = { state = ExportState.Exporting },
                     )
@@ -92,130 +138,160 @@ fun ExportDialog(
     }
 }
 
-
 @Composable
-private fun ConfirmContent(title: String, description: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmContent(
+    title: String,
+    description: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val isImageExport = remember(title, description) {
+        title.contains("图片") || description.contains("图片") || description.contains("相册")
+    }
+
     Column(
-        modifier = Modifier.padding(24.dp).widthIn(min = 280.dp),
+        modifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 280.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // 图标容器 — 带主题色背景
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(56.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    Icons.Default.FileDownload, null,
-                    modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
+        ExpressiveShapeBadge(
+            shape = ExpressiveShapeKind.COOKIE_9,
+            size = 60.dp,
+            tone = ExpressiveTone.PRIMARY,
+            icon = Icons.Rounded.FileDownload,
+        )
         Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            text = title,
+            style = MaterialTheme.typography.titleLargeEmphasized,
             textAlign = TextAlign.Center,
         )
         Text(
-            description,
+            text = description,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(4.dp))
+
+        ExpressiveSegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+            ExpressiveSegmentedRow(
+                index = 0,
+                count = 2,
+                title = if (isImageExport) "高清 PNG 图片" else "标准 CSV 表格",
+                overline = "导出格式",
+                icon = if (isImageExport) Icons.Rounded.Image else Icons.Rounded.TableChart,
+                badgeShape = ExpressiveShapeKind.ARCH,
+                badgeTone = ExpressiveTone.SECONDARY,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                chevron = true,
+                onClick = onConfirm,
+            )
+            ExpressiveSegmentedRow(
+                index = 1,
+                count = 2,
+                title = if (isImageExport) "保存到系统相册" else "保存到下载目录",
+                overline = "保存位置",
+                icon = if (isImageExport) Icons.Rounded.PhotoLibrary else Icons.Rounded.Folder,
+                badgeShape = ExpressiveShapeKind.COOKIE_6,
+                badgeTone = ExpressiveTone.TERTIARY,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            )
+        }
+
+        Spacer(Modifier.height(2.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onDismiss) { Text("取消") }
-            Button(onClick = onConfirm, shape = MaterialTheme.shapes.large) {
-                Text("导出")
+            TextButton(onClick = onDismiss, shape = CircleShape) {
+                Text("取消")
+            }
+            Button(
+                onClick = onConfirm,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+            ) {
+                Text("导出", fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-
 @Composable
 private fun ExportingContent() {
     Column(
-        modifier = Modifier.padding(32.dp).widthIn(min = 280.dp),
+        modifier = Modifier
+            .padding(32.dp)
+            .widthIn(min = 280.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        AppCircularProgressIndicator(
+        ExpressiveLoadingIndicator(
             modifier = Modifier.size(56.dp),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contained = true,
         )
         Text(
-            "正在导出...",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
+            text = "正在导出...",
+            style = MaterialTheme.typography.titleMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            "请稍候",
+            text = "正在生成文件，请稍候",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-
 @Composable
-private fun ResultContent(isSuccess: Boolean, message: String, onClose: () -> Unit) {
-    val containerColor = if (isSuccess)
-        MaterialTheme.colorScheme.primaryContainer
-    else
-        MaterialTheme.colorScheme.errorContainer
-    val contentColor = if (isSuccess)
-        MaterialTheme.colorScheme.onPrimaryContainer
-    else
-        MaterialTheme.colorScheme.onErrorContainer
-
+private fun ResultContent(
+    isSuccess: Boolean,
+    message: String,
+    onClose: () -> Unit,
+) {
     Column(
-        modifier = Modifier.padding(24.dp).widthIn(min = 280.dp),
+        modifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 280.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = containerColor,
-            modifier = Modifier.size(56.dp),
+        ExpressiveShapeBadge(
+            shape = if (isSuccess) ExpressiveShapeKind.SUNNY else ExpressiveShapeKind.FLOWER,
+            size = 60.dp,
+            tone = if (isSuccess) ExpressiveTone.SUCCESS else ExpressiveTone.ERROR,
+            icon = if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+        )
+        Text(
+            text = if (isSuccess) "导出成功" else "导出失败",
+            style = MaterialTheme.typography.titleLargeEmphasized,
+            textAlign = TextAlign.Center,
+        )
+        ExpressiveCard(
+            modifier = Modifier.fillMaxWidth(),
+            tone = ExpressiveTone.SURFACE,
+            radius = 20.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    if (isSuccess) Icons.Default.CheckCircle else Icons.Default.Close,
-                    null,
-                    modifier = Modifier.size(28.dp),
-                    tint = contentColor,
-                )
-            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Text(
-            if (isSuccess) "导出成功" else "导出失败",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Button(
             onClick = onClose,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
         ) {
-            Text("关闭")
+            Text("关闭", fontWeight = FontWeight.SemiBold)
         }
     }
 }

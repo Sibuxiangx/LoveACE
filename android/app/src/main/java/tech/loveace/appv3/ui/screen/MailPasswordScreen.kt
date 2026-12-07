@@ -8,62 +8,81 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
-import tech.loveace.appv3.ui.md3e.RibbonCard
-import tech.loveace.appv3.ui.md3e.RibbonCardVariant
-import tech.loveace.appv3.ui.md3e.RibbonState
-import tech.loveace.appv3.ui.md3e.RibbonStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveArrival
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.HeroCard
+import tech.loveace.appv3.ui.designsystem.LocalExpressiveSnack
+import tech.loveace.appv3.ui.designsystem.ReadableContentBox
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.designsystem.rememberExpressiveHaptics
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
 import tech.loveace.appv3.ui.viewmodel.MailPasswordViewModel
 
@@ -72,8 +91,13 @@ private const val CLIPBOARD_CLEAR_DELAY_MS = 60_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MailPasswordScreen(authViewModel: AuthViewModel, onBack: () -> Unit, vm: MailPasswordViewModel = viewModel()) {
+fun MailPasswordScreen(
+    authViewModel: AuthViewModel,
+    onBack: (() -> Unit)? = null,
+    vm: MailPasswordViewModel = viewModel(),
+) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val bottomPadding = expressiveListBottomPadding(hasBottomNav = false)
 
     LaunchedEffect(authViewModel.portalService) { vm.load(authViewModel.portalService) }
     // 离开页面后清除内存中的初始密码，迟到的请求结果也会被 generation 丢弃
@@ -81,82 +105,105 @@ fun MailPasswordScreen(authViewModel: AuthViewModel, onBack: () -> Unit, vm: Mai
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("企业邮箱初始密码") },
-                navigationIcon = {
-                    IconButton(onClick = { vm.clear(); onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+            ExpressiveTopAppBar(
+                title = "企业邮箱初始密码",
+                onBack = onBack?.let { back ->
+                    {
+                        vm.clear()
+                        back()
+                    }
+                },
+                actions = {
+                    if (state.hasLoaded && !state.isLoading) {
+                        ExpressiveIconAction(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "刷新",
+                            onClick = { vm.load(authViewModel.portalService) },
+                            shape = ExpressiveShapeKind.COOKIE_7,
+                            tone = ExpressiveTone.SURFACE_HIGH,
+                        )
                     }
                 },
             )
         },
+        containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
-        Column(
-            Modifier
+        ReadableContentBox(
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .verticalScroll(rememberScrollState()),
+            maxWidth = 520.dp,
         ) {
-            val password = state.password
-            when {
-                password != null -> {
-                    if (password.loginId.isNotBlank()) LoginIdLine(password.loginId)
-                    ScratchPasswordCard(password.password)
-                    state.error?.let { message ->
-                        RefreshErrorRow(message) { vm.load(authViewModel.portalService) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val password = state.password
+                when {
+                    password != null -> {
+                        ExpressiveArrival(order = 0) {
+                            MailPasswordHeroRevealCard(
+                                loginId = password.loginId,
+                                password = password.password,
+                            )
+                        }
+                        state.error?.let { message ->
+                            ExpressiveArrival(order = 1) {
+                                RefreshErrorCard(message) { vm.load(authViewModel.portalService) }
+                            }
+                        }
+                    }
+
+                    state.isLoading || !state.hasLoaded -> {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.LOADING,
+                            title = "正在获取初始密码",
+                            description = "正在从学校门户安全读取记录",
+                        )
+                    }
+
+                    state.error != null -> {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.ERROR,
+                            title = "无法获取初始密码",
+                            description = state.error,
+                            actionText = "重试",
+                            onAction = { vm.load(authViewModel.portalService) },
+                        )
+                    }
+
+                    else -> {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.EMPTY,
+                            title = "暂无初始密码",
+                            description = "学校系统中没有这条记录。",
+                        )
                     }
                 }
-                state.isLoading || !state.hasLoaded -> Box(
-                    Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AppCircularProgressIndicator(modifier = Modifier.size(48.dp))
+
+                ExpressiveArrival(order = 2) {
+                    SecurityNoticeCard()
                 }
-                state.error != null -> RibbonState(
-                    kind = RibbonStateKind.ERROR,
-                    title = "无法获取初始密码",
-                    description = state.error,
-                    actionText = "重试",
-                    onAction = { vm.load(authViewModel.portalService) },
-                )
-                else -> RibbonState(
-                    kind = RibbonStateKind.EMPTY,
-                    title = "暂无初始密码",
-                    description = "学校系统中没有这条记录。",
-                )
             }
-            Text(
-                "初始密码只在本页显示，离开页面后自动清除。拷贝的内容 60 秒后从剪贴板失效。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun LoginIdLine(loginId: String) {
-    Column(Modifier.padding(horizontal = 6.dp)) {
-        Text("登录名", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(loginId, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-/** 刮刮卡：密码在下层，表面覆盖一层 surface 色遮罩，拖动或单击时用 BlendMode.Clear 擦除；长按拷贝 */
-@Composable
-private fun ScratchPasswordCard(password: String) {
+private fun MailPasswordHeroRevealCard(
+    loginId: String,
+    password: String,
+) {
     val context = LocalContext.current
-    val viewConfiguration = LocalViewConfiguration.current
-    val touchSlop = viewConfiguration.touchSlop
-    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-    val coverColor = MaterialTheme.colorScheme.surface
-    val strokes = remember(password) { mutableStateListOf<List<Offset>>() }
-    val liveStroke = remember(password) { mutableStateListOf<Offset>() }
-    var copyCount by remember { mutableIntStateOf(0) }
-    var showCopied by remember { mutableStateOf(false) }
+    val snack = LocalExpressiveSnack.current
+    val haptics = rememberExpressiveHaptics()
+
+    var revealed by remember(password) { mutableStateOf(false) }
+    var copyCount by remember(password) { mutableIntStateOf(0) }
+    var showCopied by remember(password) { mutableStateOf(false) }
 
     LaunchedEffect(copyCount) {
         if (copyCount > 0) {
@@ -166,158 +213,199 @@ private fun ScratchPasswordCard(password: String) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RibbonCard(
-            modifier = Modifier.fillMaxWidth(),
-            variant = RibbonCardVariant.SURFACE_HIGH,
-            radius = 16.dp,
-            padding = PaddingValues(0.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(132.dp)
-                    .pointerInput(password) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            liveStroke.clear()
-                            liveStroke.add(down.position)
-                            var moved = false
-                            var longPressed = false
-                            var pressed = true
-                            while (pressed) {
-                                val event = if (moved || longPressed) {
-                                    awaitPointerEvent()
-                                } else {
-                                    withTimeoutOrNull(longPressTimeout) { awaitPointerEvent() }
-                                }
-                                if (event == null) {
-                                    // 按住不动达到长按时长：拷贝密码，本次按压不再刮开
-                                    longPressed = true
-                                    liveStroke.clear()
-                                    copyPasswordToClipboard(context, password)
-                                    copyCount += 1
-                                    continue
-                                }
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                pressed = change.pressed
-                                if (!longPressed) {
-                                    if (!moved && (change.position - down.position).getDistance() > touchSlop) {
-                                        moved = true
-                                    }
-                                    if (moved) {
-                                        liveStroke.add(change.position)
-                                        change.consume()
-                                    }
-                                }
-                            }
-                            // 单击时 liveStroke 只有按下点，会擦出一个圆点
-                            if (!longPressed && liveStroke.isNotEmpty()) strokes.add(liveStroke.toList())
-                            liveStroke.clear()
-                        }
-                    },
-            ) {
-                Text(
-                    password,
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    textAlign = TextAlign.Center,
-                )
-                Canvas(
-                    Modifier
-                        .matchParentSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
-                ) {
-                    drawRoundRect(color = coverColor, cornerRadius = CornerRadius(16.dp.toPx()))
-                    strokes.forEach { eraseStroke(it) }
-                    eraseStroke(liveStroke)
-                }
-                if (strokes.isEmpty() && liveStroke.isEmpty()) {
-                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Gesture,
-                            null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "按住并滑动，刮开密码",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+    val maskedText = remember(password) {
+        "•".repeat(password.length.coerceIn(8, 16))
+    }
+
+    HeroCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.PRIMARY,
+        filled = false,
+        contentPadding = PaddingValues(22.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showCopied) {
-                Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(4.dp))
-                Text("已拷贝", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.weight(1f))
-            FilledTonalButton(onClick = {
-                copyPasswordToClipboard(context, password)
-                copyCount += 1
-            }) {
-                Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("拷贝密码")
-            }
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty()) {
-                Text("重新遮盖")
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_9,
+                size = 48.dp,
+                tone = ExpressiveTone.PRIMARY,
+                filled = true,
+                icon = Icons.Rounded.VpnKey,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "初始密码凭证",
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                )
+                Text(
+                    text = if (revealed) "已明文展示，注意周围环境" else "默认隐藏以防旁人窥视",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                )
             }
         }
-    }
-}
 
-/** 用 BlendMode.Clear 擦除一条轨迹；单点为圆点，多点按线段绘制，端点为圆头 */
-private fun DrawScope.eraseStroke(points: List<Offset>) {
-    val width = 44.dp.toPx()
-    if (points.size == 1) {
-        drawPoints(
-            points = points,
-            pointMode = PointMode.Points,
-            color = Color.Transparent,
-            strokeWidth = width,
-            cap = StrokeCap.Round,
-            blendMode = BlendMode.Clear,
-        )
-        return
-    }
-    for (i in 1 until points.size) {
-        drawLine(
-            color = Color.Transparent,
-            start = points[i - 1],
-            end = points[i],
-            strokeWidth = width,
-            cap = StrokeCap.Round,
-            blendMode = BlendMode.Clear,
-        )
+        if (loginId.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            ExpressivePillTag(
+                text = "登录名：$loginId",
+                tone = ExpressiveTone.SURFACE_LOW,
+                icon = Icons.Rounded.AlternateEmail,
+                shape = CircleShape,
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+                .padding(horizontal = 20.dp, vertical = 26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = revealed,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "mail_password_reveal",
+            ) { isRevealed ->
+                Text(
+                    text = if (isRevealed) password else maskedText,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = if (isRevealed) 1.5.sp else 4.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilledTonalButton(
+                onClick = {
+                    haptics.tick()
+                    revealed = !revealed
+                },
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+            ) {
+                Icon(
+                    imageVector = if (revealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (revealed) "隐藏密码" else "显示密码")
+            }
+
+            Button(
+                onClick = {
+                    copyPasswordToClipboard(context, password)
+                    haptics.confirm()
+                    copyCount += 1
+                    snack?.show(
+                        message = "已复制，60 秒后自动清除",
+                        icon = Icons.Rounded.ContentCopy,
+                        tone = ExpressiveTone.SUCCESS,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+            ) {
+                Icon(
+                    imageVector = if (showCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (showCopied) "已复制" else "复制密码")
+            }
+        }
     }
 }
 
 @Composable
-private fun RefreshErrorRow(message: String, onRetry: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun RefreshErrorCard(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.ERROR,
+        filled = false,
+        radius = 22.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(
-            message,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onRetry) { Text("重试") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRetry) {
+                Text("重试")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityNoticeCard() {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.SURFACE_LOW,
+        radius = 24.dp,
+        contentPadding = PaddingValues(18.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.ARCH,
+                size = 40.dp,
+                tone = ExpressiveTone.WARNING,
+                icon = Icons.Rounded.Security,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "隐私与安全提示",
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                Text(
+                    text = "初始密码仅暂存于本页内存中，离开页面后自动清除。复制的内容已标记为敏感信息，并在 60 秒后从剪贴板自动清除。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
