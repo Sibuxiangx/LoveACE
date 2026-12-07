@@ -385,7 +385,7 @@ private fun SecurityNoticeCard() {
             verticalAlignment = Alignment.Top,
         ) {
             ExpressiveShapeBadge(
-                shape = ExpressiveShapeKind.ARCH,
+                shape = ExpressiveShapeKind.SQUARE,
                 size = 40.dp,
                 tone = ExpressiveTone.WARNING,
                 icon = Icons.Rounded.Security,

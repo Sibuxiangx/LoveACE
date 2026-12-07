@@ -155,7 +155,7 @@ private val CategoryVisualStyles = listOf(
     CategoryVisualStyle(ExpressiveShapeKind.FLOWER, ExpressiveTone.TERTIARY, Icons.Rounded.EmojiEvents),
     CategoryVisualStyle(ExpressiveShapeKind.CLOVER_4, ExpressiveTone.SUCCESS, Icons.Rounded.VolunteerActivism),
     CategoryVisualStyle(ExpressiveShapeKind.COOKIE_7, ExpressiveTone.SECONDARY, Icons.Rounded.Groups),
-    CategoryVisualStyle(ExpressiveShapeKind.ARCH, ExpressiveTone.WARNING, Icons.Rounded.WorkspacePremium),
+    CategoryVisualStyle(ExpressiveShapeKind.SQUARE, ExpressiveTone.WARNING, Icons.Rounded.WorkspacePremium),
     CategoryVisualStyle(ExpressiveShapeKind.SUNNY, ExpressiveTone.PRIMARY, Icons.Rounded.AutoAwesome),
 )
 
@@ -686,7 +686,6 @@ private fun CategorySegmentedList(
         header = {
             ExpressiveSectionHeader(
                 title = "学分分类",
-                count = categories.size,
                 prominent = true,
             )
         },
@@ -694,15 +693,11 @@ private fun CategorySegmentedList(
         categories.forEachIndexed { index, category ->
             val style = categoryStyleFor(index)
             val isSelected = selectedId != null && category.id == selectedId
-            val targetScore = if (category.typeName.contains("劳动实践")) LABOR_REQUIRED else GRADUATION_TOTAL
-            val ratio = (category.totalScore / targetScore).toFloat().coerceIn(0f, 1f)
-            val (accentContainer, accentContent) = expressiveToneColors(style.tone, filled = false)
-            val progressColor = if (isSelected) MaterialTheme.colorScheme.primary else accentContent
 
             val subtitle = if (category.typeName.contains("劳动实践")) {
                 "${category.children.size} 项记录 · 需满 ${LABOR_REQUIRED.toInt()} 分"
             } else {
-                "${category.children.size} 项记录 · ${"%.1f".format(category.totalScore)}/${GRADUATION_TOTAL.toInt()} 分"
+                "${category.children.size} 项记录"
             }
 
             ExpressiveSegmentedRow(
@@ -722,22 +717,11 @@ private fun CategorySegmentedList(
                     )
                 },
                 trailingContent = {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        ExpressivePillTag(
-                            text = "${"%.1f".format(category.totalScore)} 分",
-                            tone = style.tone,
-                            filled = isSelected,
-                        )
-                        ExpressiveLinearProgress(
-                            progress = { ratio },
-                            modifier = Modifier.width(56.dp).height(6.dp),
-                            color = progressColor,
-                            trackColor = accentContainer.copy(alpha = 0.5f),
-                        )
-                    }
+                    ExpressivePillTag(
+                        text = "${"%.1f".format(category.totalScore)} 分",
+                        tone = style.tone,
+                        filled = isSelected,
+                    )
                 },
                 onClick = { onSelect(category) },
             )

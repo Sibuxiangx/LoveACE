@@ -1263,7 +1263,7 @@ internal fun CourseDetailSheet(
             add(CourseDetailField("上课时间", timeDetail, Icons.Rounded.Schedule, ExpressiveShapeKind.COOKIE_7, ExpressiveTone.SECONDARY))
         }
         if (cell.timePlace.locationDescription.isNotBlank()) {
-            add(CourseDetailField("上课地点", cell.timePlace.locationDescription, Icons.Rounded.LocationOn, ExpressiveShapeKind.ARCH, ExpressiveTone.TERTIARY))
+            add(CourseDetailField("上课地点", cell.timePlace.locationDescription, Icons.Rounded.LocationOn, ExpressiveShapeKind.SQUARE, ExpressiveTone.TERTIARY))
         }
         if (cell.mergedWeeks.isNotBlank()) {
             add(CourseDetailField("上课周次", cell.mergedWeeks, Icons.Rounded.DateRange, ExpressiveShapeKind.COOKIE_6, ExpressiveTone.PRIMARY))
@@ -1796,7 +1796,7 @@ private fun ScheduleTipsSheet(
     val shapes = listOf(
         ExpressiveShapeKind.COOKIE_7,
         ExpressiveShapeKind.CLOVER_4,
-        ExpressiveShapeKind.ARCH,
+        ExpressiveShapeKind.SQUARE,
         ExpressiveShapeKind.COOKIE_9,
     )
     val tones = listOf(

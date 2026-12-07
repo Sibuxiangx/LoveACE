@@ -239,7 +239,7 @@ fun ExpressiveSnackHost(
             ) {
                 if (item.icon != null) {
                     ExpressiveShapeBadge(
-                        shape = ExpressiveShapeKind.ARCH,
+                        shape = ExpressiveShapeKind.CIRCLE,
                         size = 34.dp,
                         containerColor = badgeBg,
                         contentColor = badgeFg,

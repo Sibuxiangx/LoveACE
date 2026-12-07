@@ -21,14 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BeachAccess
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.ElectricBolt
-import androidx.compose.material.icons.rounded.EventNote
-import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
@@ -46,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +52,6 @@ import tech.loveace.appv3.ui.designsystem.ExpressiveCard
 import tech.loveace.appv3.ui.designsystem.ExpressiveCircularProgress
 import tech.loveace.appv3.ui.designsystem.ExpressiveLinearProgress
 import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
-import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
 import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
 import tech.loveace.appv3.ui.designsystem.ExpressiveTone
 import tech.loveace.appv3.ui.designsystem.HeroAsymmetricShape
@@ -66,10 +60,6 @@ import tech.loveace.appv3.ui.designsystem.ShimmerPlaceholder
 import tech.loveace.appv3.ui.designsystem.ShimmerScope
 import tech.loveace.appv3.ui.designsystem.expressivePressMorph
 import tech.loveace.appv3.ui.designsystem.rememberExpressiveHaptics
-import tech.loveace.appv3.ui.navigation.ElectricityRoute
-import tech.loveace.appv3.ui.navigation.ExamRoute
-import tech.loveace.appv3.ui.navigation.ScheduleRoute
-import tech.loveace.appv3.ui.navigation.ScoresRoute
 import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.theme.LocalExtendedColors
 import tech.loveace.appv3.ui.theme.RibbonNumeric
@@ -251,19 +241,6 @@ internal fun HomeBentoSkeleton(
                         ) {
                             HalfTileSkeleton(Modifier.weight(1f))
                             HalfTileSkeleton(Modifier.weight(1f))
-                        }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ShimmerPlaceholder(
-                                modifier = Modifier.weight(1f).height(88.dp),
-                                shape = RoundedCornerShape(24.dp),
-                            )
-                            ShimmerPlaceholder(
-                                modifier = Modifier.weight(1f).height(88.dp),
-                                shape = RoundedCornerShape(24.dp),
-                            )
                         }
                     }
                 },
@@ -724,114 +701,5 @@ internal fun AacTile(
             color = if (info.isTypeAdopt) success else colors.onTertiaryContainer,
             trackColor = colors.onTertiaryContainer.copy(alpha = 0.16f),
         )
-    }
-}
-
-private data class HomeQuickEntry(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val shape: ExpressiveShapeKind,
-    val tone: ExpressiveTone,
-    val route: Any,
-)
-
-private val HomeQuickEntries = listOf(
-    HomeQuickEntry(
-        title = "课表",
-        subtitle = "每日课程安排",
-        icon = Icons.Rounded.CalendarMonth,
-        shape = ExpressiveShapeKind.COOKIE_9,
-        tone = ExpressiveTone.PRIMARY,
-        route = ScheduleRoute,
-    ),
-    HomeQuickEntry(
-        title = "成绩",
-        subtitle = "学期绩点明细",
-        icon = Icons.Rounded.Grade,
-        shape = ExpressiveShapeKind.FLOWER,
-        tone = ExpressiveTone.SECONDARY,
-        route = ScoresRoute,
-    ),
-    HomeQuickEntry(
-        title = "考试",
-        subtitle = "考场与倒计时",
-        icon = Icons.Rounded.EventNote,
-        shape = ExpressiveShapeKind.ARCH,
-        tone = ExpressiveTone.TERTIARY,
-        route = ExamRoute,
-    ),
-    HomeQuickEntry(
-        title = "电费",
-        subtitle = "宿舍余额查询",
-        icon = Icons.Rounded.ElectricBolt,
-        shape = ExpressiveShapeKind.SUNNY,
-        tone = ExpressiveTone.WARNING,
-        route = ElectricityRoute,
-    ),
-)
-
-/** 快捷入口 2×2 Bento 卡片组（课表、成绩、考试、电费）。 */
-@Composable
-internal fun HomeQuickAccessGrid(
-    onNavigateToDetail: (Any) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ExpressiveSectionHeader(title = "快捷入口")
-        HomeQuickEntries.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                pair.forEach { entry ->
-                    ExpressiveCard(
-                        modifier = Modifier.weight(1f),
-                        tone = ExpressiveTone.SURFACE_LOW,
-                        radius = 24.dp,
-                        contentPadding = PaddingValues(16.dp),
-                        onClick = { onNavigateToDetail(entry.route) },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ExpressiveShapeBadge(
-                                shape = entry.shape,
-                                size = 40.dp,
-                                tone = entry.tone,
-                                icon = entry.icon,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = entry.title,
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = entry.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }

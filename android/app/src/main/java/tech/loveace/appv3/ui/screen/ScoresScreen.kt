@@ -594,9 +594,6 @@ private fun ScoreCourseRow(
         title = record.courseNameCn,
         overline = overline,
         subtitle = subtitle,
-        icon = semantic.icon,
-        badgeShape = semantic.shape,
-        badgeTone = semantic.tone,
         selected = selected,
         chevron = showChevron,
         onClick = onClick,
@@ -638,7 +635,7 @@ private fun ScoreDistributionOverviewCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ExpressiveShapeBadge(
-                    shape = ExpressiveShapeKind.ARCH,
+                    shape = ExpressiveShapeKind.SQUARE,
                     size = 44.dp,
                     tone = ExpressiveTone.SECONDARY,
                     icon = Icons.Rounded.Analytics,
@@ -1002,7 +999,7 @@ private fun scoreSemanticMeta(record: ScoreRecord): ScoreSemanticMeta {
             )
             numeric >= 60.0 -> ScoreSemanticMeta(
                 tone = ExpressiveTone.PRIMARY,
-                shape = ExpressiveShapeKind.ARCH,
+                shape = ExpressiveShapeKind.COOKIE_6,
                 icon = Icons.Rounded.Grade,
             )
             else -> ScoreSemanticMeta(
@@ -1019,7 +1016,7 @@ private fun scoreSemanticMeta(record: ScoreRecord): ScoreSemanticMeta {
         text.contains("优") || text.contains("良") ->
             ScoreSemanticMeta(ExpressiveTone.SUCCESS, ExpressiveShapeKind.COOKIE_9, Icons.Rounded.EmojiEvents)
         text.contains("中") || text.contains("及格") || text.contains("合格") || text.contains("通过") ->
-            ScoreSemanticMeta(ExpressiveTone.PRIMARY, ExpressiveShapeKind.ARCH, Icons.Rounded.School)
+            ScoreSemanticMeta(ExpressiveTone.PRIMARY, ExpressiveShapeKind.COOKIE_6, Icons.Rounded.School)
         else ->
             ScoreSemanticMeta(ExpressiveTone.NEUTRAL, ExpressiveShapeKind.CIRCLE, Icons.Rounded.School)
     }

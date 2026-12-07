@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,7 @@ import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
@@ -148,12 +151,14 @@ fun ExpressiveTopAppBar(
         titleContentColor = MaterialTheme.colorScheme.onSurface,
     )
 
+    val topBarInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(top = 8.dp))
+
     if (flexible) {
         MediumFlexibleTopAppBar(
             title = {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -162,7 +167,7 @@ fun ExpressiveTopAppBar(
                 {
                     Text(
                         text = sub,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = LocalTextStyle.current,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -179,13 +184,16 @@ fun ExpressiveTopAppBar(
                     content = actions,
                 )
             },
+            collapsedHeight = if (!subtitle.isNullOrBlank()) 76.dp else 68.dp,
+            expandedHeight = if (!subtitle.isNullOrBlank()) 148.dp else 120.dp,
+            windowInsets = topBarInsets,
             colors = colors,
             scrollBehavior = scrollBehavior,
         )
     } else {
         TopAppBar(
             title = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLargeEmphasized,
@@ -213,6 +221,8 @@ fun ExpressiveTopAppBar(
                     content = actions,
                 )
             },
+            expandedHeight = if (!subtitle.isNullOrBlank()) 72.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+            windowInsets = topBarInsets,
             colors = colors,
             scrollBehavior = scrollBehavior,
         )

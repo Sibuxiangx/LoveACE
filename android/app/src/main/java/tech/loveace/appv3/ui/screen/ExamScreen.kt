@@ -596,7 +596,7 @@ private fun examCountdownMeta(dateStr: String): ExamCountdownMeta {
             tone = ExpressiveTone.PRIMARY,
             filled = false,
             isPast = false,
-            badgeShape = ExpressiveShapeKind.ARCH,
+            badgeShape = ExpressiveShapeKind.SQUARE,
             icon = Icons.Rounded.EventNote,
         )
         days < 0L -> ExamCountdownMeta(

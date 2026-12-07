@@ -1,25 +1,35 @@
 package tech.loveace.appv3.ui.screen
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -36,7 +46,6 @@ import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MeetingRoom
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.RateReview
@@ -51,10 +60,11 @@ import androidx.compose.material.icons.outlined.ElectricBolt
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Grade
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MeetingRoom
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RateReview
@@ -62,37 +72,46 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.VolunteerActivism
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MenuOpen
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
+import androidx.compose.material3.ripple
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -110,6 +129,7 @@ import tech.loveace.appv3.ui.designsystem.ExpressiveTone
 import tech.loveace.appv3.ui.designsystem.LocalIsWideScreen
 import tech.loveace.appv3.ui.designsystem.LocalWindowWidthSizeClass
 import tech.loveace.appv3.ui.designsystem.rememberExpressiveHaptics
+import tech.loveace.appv3.ui.designsystem.rememberReduceMotion
 import tech.loveace.appv3.ui.navigation.*
 import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.theme.ThemeViewModel
@@ -219,10 +239,10 @@ private fun CompactShell(
     val haptics = rememberExpressiveHaptics()
 
     val navItems = listOf(
-        BottomNavItem("首页", Icons.Filled.School, Icons.Outlined.School, HomeRoute),
-        BottomNavItem("爱安财", Icons.Filled.VolunteerActivism, Icons.Outlined.VolunteerActivism, AACRoute),
-        BottomNavItem("更多", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz, MoreRoute),
-        BottomNavItem("我的", Icons.Filled.Person, Icons.Outlined.Person, SettingsRoute, useAvatar = true),
+        BottomNavItem("首页", Icons.Rounded.Home, Icons.Outlined.Home, HomeRoute),
+        BottomNavItem("爱安财", Icons.Rounded.VolunteerActivism, Icons.Outlined.VolunteerActivism, AACRoute),
+        BottomNavItem("更多", Icons.Rounded.GridView, Icons.Outlined.GridView, MoreRoute),
+        BottomNavItem("我的", Icons.Rounded.Person, Icons.Outlined.Person, SettingsRoute, useAvatar = true),
     )
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -258,55 +278,155 @@ private fun CompactShell(
             }
         }
 
-        // 浮动胶囊 M3E 1.5 ShortNavigationBar
-        ShortNavigationBar(
+        // 同心圆角 M3E 浮动胶囊底栏（带弹簧滑动指示胶囊）
+        ExpressiveFloatingNavBar(
+            items = navItems,
+            currentRoute = currentRoute,
+            avatarUri = profileState.avatarUri,
+            onSelect = { item ->
+                haptics.tick()
+                navController.navigate(item.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .shadow(elevation = 6.dp, shape = CircleShape, clip = false)
-                .clip(CircleShape)
-                .wrapContentWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            windowInsets = WindowInsets(0),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveFloatingNavBar(
+    items: List<BottomNavItem>,
+    currentRoute: String?,
+    avatarUri: String?,
+    onSelect: (BottomNavItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reduceMotion = rememberReduceMotion()
+    val selectedIndex = items.indexOfFirst { currentRoute == it.route::class.qualifiedName }.coerceAtLeast(0)
+    val colors = MaterialTheme.colorScheme
+    val dockPadding = 6.dp
+    val itemHeight = 52.dp
+
+    Surface(
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(),
+        shape = CircleShape,
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(dockPadding),
         ) {
-            navItems.forEach { item ->
-                val selected = currentRoute == item.route::class.qualifiedName
-                ShortNavigationBarItem(
-                    selected = selected,
-                    onClick = {
-                        if (!selected) {
-                            haptics.tick()
-                            navController.navigate(item.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+            val slotWidth = if (items.isNotEmpty()) maxWidth / items.size else 0.dp
+            val indicatorOffset by animateDpAsState(
+                targetValue = slotWidth * selectedIndex,
+                animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "nav_pill_offset",
+            )
+
+            // 弹簧滑动指示胶囊（与外层 CircleShape 保持同心圆角）
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(slotWidth)
+                    .height(itemHeight)
+                    .clip(CircleShape)
+                    .background(colors.primaryContainer),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { index, item ->
+                    val isSelected = index == selectedIndex
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec(),
+                        label = "nav_item_color_$index",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.06f else 1f,
+                        animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "nav_icon_scale_$index",
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(itemHeight)
+                            .clip(CircleShape)
+                            .semantics {
+                                selected = isSelected
+                                role = Role.Tab
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(bounded = true),
+                                onClick = {
+                                    if (!isSelected) onSelect(item)
+                                },
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (item.useAvatar) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(1.5.dp, colors.primary, CircleShape)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AvatarIcon(avatarUri = avatarUri, size = 22)
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(22.dp),
+                                    tint = contentColor,
+                                )
                             }
                         }
-                    },
-                    icon = {
-                        if (item.useAvatar) {
-                            AvatarIcon(avatarUri = profileState.avatarUri, size = 24)
-                        } else {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label,
-                            )
-                        }
-                    },
-                    label = {
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = item.label,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    },
-                    colors = ShortNavigationBarItemDefaults.colors(
-                        selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColorTopIconPosition = MaterialTheme.colorScheme.primary,
-                        selectedTextColorStartIconPosition = MaterialTheme.colorScheme.primary,
-                    ),
-                )
+                    }
+                }
             }
         }
     }

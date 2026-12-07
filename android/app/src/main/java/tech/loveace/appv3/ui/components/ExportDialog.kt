@@ -181,7 +181,7 @@ private fun ConfirmContent(
                 title = if (isImageExport) "高清 PNG 图片" else "标准 CSV 表格",
                 overline = "导出格式",
                 icon = if (isImageExport) Icons.Rounded.Image else Icons.Rounded.TableChart,
-                badgeShape = ExpressiveShapeKind.ARCH,
+                badgeShape = ExpressiveShapeKind.SQUARE,
                 badgeTone = ExpressiveTone.SECONDARY,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 chevron = true,

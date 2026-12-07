@@ -355,7 +355,7 @@ private fun BoundRoomCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ExpressiveShapeBadge(
-                shape = ExpressiveShapeKind.ARCH,
+                shape = ExpressiveShapeKind.SQUARE,
                 size = 40.dp,
                 tone = ExpressiveTone.PRIMARY,
                 icon = Icons.Rounded.Home,

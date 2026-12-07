@@ -194,7 +194,7 @@ fun LaborClubScreen(
                         icon = Icons.Rounded.QrCodeScanner,
                         contentDescription = "扫码签到",
                         onClick = onNavigateToScan,
-                        shape = ExpressiveShapeKind.ARCH,
+                        shape = ExpressiveShapeKind.SQUARE,
                         tone = ExpressiveTone.PRIMARY,
                     )
                     ExpressiveIconAction(
@@ -679,7 +679,7 @@ private fun LazyListScope.laborTabActivities(
                     onToggle = onToggleFinished,
                     countTone = ExpressiveTone.NEUTRAL,
                     badgeIcon = Icons.Rounded.History,
-                    badgeShape = ExpressiveShapeKind.ARCH,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
                     badgeTone = ExpressiveTone.NEUTRAL,
                     showSignStatus = true,
                     showApplyAction = false,
@@ -1009,7 +1009,7 @@ private fun ActivityDetailBottomSheet(
                         title = value,
                         overline = label,
                         icon = icon,
-                        badgeShape = ExpressiveShapeKind.ARCH,
+                        badgeShape = ExpressiveShapeKind.SQUARE,
                         badgeTone = ExpressiveTone.SURFACE_HIGH,
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     )
@@ -1175,7 +1175,7 @@ private fun EnrollConfirmBottomSheet(
                     title = activity.title,
                     overline = "活动名称",
                     icon = Icons.Rounded.EventAvailable,
-                    badgeShape = ExpressiveShapeKind.ARCH,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
                     badgeTone = ExpressiveTone.SECONDARY,
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 )

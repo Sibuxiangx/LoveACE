@@ -437,7 +437,7 @@ private fun PaymentCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ExpressiveShapeBadge(
-                        shape = ExpressiveShapeKind.ARCH,
+                        shape = ExpressiveShapeKind.SQUARE,
                         size = 56.dp,
                         tone = ExpressiveTone.SURFACE_HIGH,
                         icon = Icons.Rounded.LockOpen,

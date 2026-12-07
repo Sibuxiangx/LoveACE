@@ -264,7 +264,7 @@ fun SettingsScreen(
                     title = "企业邮箱初始密码",
                     subtitle = "查看学校企业邮箱初始密码",
                     icon = Icons.Rounded.Email,
-                    badgeShape = ExpressiveShapeKind.ARCH,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
                     badgeTone = ExpressiveTone.PRIMARY,
                     chevron = true,
                     onClick = { onNavigateToDetail(MailPasswordRoute) },
@@ -1040,7 +1040,7 @@ private fun NicknameDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             ExpressiveShapeBadge(
-                shape = ExpressiveShapeKind.ARCH,
+                shape = ExpressiveShapeKind.SQUARE,
                 size = 50.dp,
                 tone = ExpressiveTone.PRIMARY,
                 icon = Icons.Rounded.Edit,

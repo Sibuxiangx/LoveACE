@@ -324,7 +324,7 @@ private fun WidePlanContent(
                         title = category.categoryName,
                         subtitle = subtitle,
                         icon = if (category.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Category,
-                        badgeShape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.ARCH,
+                        badgeShape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.SQUARE,
                         badgeTone = categoryTone(category),
                         selected = isSelected,
                         onClick = { selectedCategoryId = category.categoryId },
@@ -592,7 +592,7 @@ private fun PlanModuleOverviewCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ExpressiveShapeBadge(
-                    shape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.ARCH,
+                    shape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.SQUARE,
                     size = 44.dp,
                     tone = categoryTone(category),
                     icon = if (category.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Category,
@@ -680,7 +680,7 @@ private fun PlanCategoryExpandableCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     ExpressiveShapeBadge(
-                        shape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.ARCH,
+                        shape = if (category.isCompleted) ExpressiveShapeKind.COOKIE_9 else ExpressiveShapeKind.SQUARE,
                         size = 38.dp,
                         tone = categoryTone(category),
                         icon = if (category.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Category,

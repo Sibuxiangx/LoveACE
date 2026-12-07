@@ -676,7 +676,7 @@ private fun AwardDetailContent(award: AwardProject) {
                         title = value,
                         overline = label,
                         icon = icon,
-                        badgeShape = ExpressiveShapeKind.ARCH,
+                        badgeShape = ExpressiveShapeKind.SQUARE,
                         badgeTone = ExpressiveTone.SURFACE_HIGH,
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     )

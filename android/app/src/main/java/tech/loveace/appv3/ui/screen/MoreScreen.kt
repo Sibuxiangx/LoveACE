@@ -33,11 +33,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tech.loveace.appv3.analytics.Analytics
@@ -72,17 +70,14 @@ import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 fun MoreScreen(onNavigateToDetail: (Any) -> Unit) {
     val isWide = LocalIsWideScreen.current
     val columns = if (isWide) 3 else 2
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val bottomPadding = expressiveListBottomPadding(hasBottomNav = true)
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             ExpressiveTopAppBar(
                 title = "更多服务",
                 subtitle = "教务 · 生活 · 素质拓展",
-                flexible = true,
-                scrollBehavior = scrollBehavior,
+                flexible = false,
             )
         },
         containerColor = MaterialTheme.colorScheme.surface,
@@ -100,7 +95,7 @@ fun MoreScreen(onNavigateToDetail: (Any) -> Unit) {
                     .padding(
                         start = if (isWide) 24.dp else 16.dp,
                         end = if (isWide) 24.dp else 16.dp,
-                        top = 8.dp,
+                        top = 12.dp,
                         bottom = bottomPadding,
                     ),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -110,8 +105,6 @@ fun MoreScreen(onNavigateToDetail: (Any) -> Unit) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             ExpressiveSectionHeader(
                                 title = group.title,
-                                count = group.tiles.size,
-                                countTone = group.countTone,
                                 prominent = true,
                             )
                             BentoFeatureGrid(
@@ -134,7 +127,6 @@ private fun navigateFeature(feature: String, route: Any, onNavigateToDetail: (An
 
 private data class FeatureGroup(
     val title: String,
-    val countTone: ExpressiveTone,
     val tiles: List<FeatureTile>,
 )
 
@@ -177,7 +169,7 @@ private val ACADEMIC_TILES = listOf(
         subtitle = "整学期课程总览",
         badgeTone = ExpressiveTone.TERTIARY,
         cardTone = ExpressiveTone.SURFACE_LOW,
-        shape = ExpressiveShapeKind.ARCH,
+        shape = ExpressiveShapeKind.SQUARE,
         route = ScheduleRoute,
     ),
     FeatureTile(
@@ -270,7 +262,7 @@ private val CAMPUS_TILES = listOf(
         subtitle = "宿舍与图书馆门禁记录",
         badgeTone = ExpressiveTone.SECONDARY,
         cardTone = ExpressiveTone.SURFACE_LOW,
-        shape = ExpressiveShapeKind.ARCH,
+        shape = ExpressiveShapeKind.SQUARE,
         route = AccessRecordsRoute,
     ),
     FeatureTile(
@@ -309,9 +301,9 @@ private val QUALITY_TILES = listOf(
 )
 
 private val SERVICE_GROUPS = listOf(
-    FeatureGroup("教务服务", ExpressiveTone.PRIMARY, ACADEMIC_TILES),
-    FeatureGroup("校园生活", ExpressiveTone.SECONDARY, CAMPUS_TILES),
-    FeatureGroup("素质拓展", ExpressiveTone.TERTIARY, QUALITY_TILES),
+    FeatureGroup("教务服务", ACADEMIC_TILES),
+    FeatureGroup("校园生活", CAMPUS_TILES),
+    FeatureGroup("素质拓展", QUALITY_TILES),
 )
 
 @Composable

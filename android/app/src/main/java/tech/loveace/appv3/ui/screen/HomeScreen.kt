@@ -220,9 +220,6 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                ExpressiveArrival(order = 3) {
-                                    HomeQuickAccessGrid(onNavigateToDetail = onNavigateToDetail)
-                                }
                             }
                         },
                     )
@@ -276,13 +273,6 @@ fun HomeScreen(
                                         onOpenYkt = { onNavigateToDetail(YKTRoute) },
                                     )
                                 }
-                            }
-                        }
-
-                        // ── 快捷入口 ──
-                        item(key = "quick-access") {
-                            ExpressiveArrival(order = 3) {
-                                HomeQuickAccessGrid(onNavigateToDetail = onNavigateToDetail)
                             }
                         }
                     }
