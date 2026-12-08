@@ -1,43 +1,97 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package tech.loveace.appv3.ui.screen
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.ImageFormat
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import android.os.Handler
-import android.os.Looper
-import com.google.zxing.*
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.NotFoundException
+import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.rememberReduceMotion
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,65 +110,154 @@ fun QRScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("扫码签到") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
+    if (hasCameraPermission) {
+        var boundCamera by remember { mutableStateOf<Camera?>(null) }
+        var hasFlashUnit by remember { mutableStateOf(false) }
+        var torchEnabled by remember { mutableStateOf(false) }
+
+        LaunchedEffect(boundCamera, torchEnabled) {
+            boundCamera?.cameraControl?.enableTorch(torchEnabled)
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            CameraPreviewWithScanner(
+                onScanned = onScanned,
+                onCameraReady = { camera ->
+                    boundCamera = camera
+                    hasFlashUnit = camera.cameraInfo.hasFlashUnit()
+                },
             )
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            if (hasCameraPermission) {
-                CameraPreviewWithScanner(onScanned = onScanned)
-                ScanOverlay()
-                Box(
-                    Modifier.fillMaxSize().padding(bottom = 100.dp),
-                    contentAlignment = Alignment.BottomCenter,
+
+            ScanOverlay()
+
+            // 顶部浮动 HUD（返回 + 标题胶囊 + 手电筒）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .align(Alignment.TopCenter),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExpressiveIconAction(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack,
+                    shape = ExpressiveShapeKind.CIRCLE,
+                    tone = ExpressiveTone.INVERSE,
+                    size = 44.dp,
+                )
+
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.52f))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(8.dp),
+                    Icon(
+                        imageVector = Icons.Rounded.QrCodeScanner,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "扫码签到",
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = Color.White,
+                    )
+                }
+
+                ExpressiveIconAction(
+                    icon = if (torchEnabled) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                    contentDescription = if (torchEnabled) "关闭手电筒" else "打开手电筒",
+                    onClick = { torchEnabled = !torchEnabled },
+                    shape = ExpressiveShapeKind.COOKIE_7,
+                    tone = if (torchEnabled) ExpressiveTone.PRIMARY else ExpressiveTone.INVERSE,
+                    filled = torchEnabled,
+                    enabled = hasFlashUnit,
+                    size = 44.dp,
+                )
+            }
+
+            // 底部提示胶囊
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 48.dp)
+                    .align(Alignment.BottomCenter),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.62f),
+                    shape = CircleShape,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "请将二维码放入框内",
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            text = "请将二维码放入框内自动识别",
                             color = Color.White,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
-            } else {
-                Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("需要摄像头权限", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(8.dp))
-                    Text("扫码签到需要使用摄像头", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(16.dp))
-                    FilledTonalButton(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                        Text("授予权限")
-                    }
-                }
+            }
+        }
+    } else {
+        Scaffold(
+            topBar = {
+                ExpressiveTopAppBar(
+                    title = "扫码签到",
+                    onBack = onBack,
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                ExpressiveStateView(
+                    kind = ExpressiveStateKind.LOGIN,
+                    title = "需要摄像头权限",
+                    description = "扫码签到需要使用摄像头扫描活动二维码",
+                    actionText = "授予权限",
+                    onAction = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CameraPreviewWithScanner(onScanned: (String) -> Unit) {
-    val context = LocalContext.current
+private fun CameraPreviewWithScanner(
+    onScanned: (String) -> Unit,
+    onCameraReady: (Camera) -> Unit,
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasScanned by remember { mutableStateOf(false) }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+
+    DisposableEffect(Unit) {
+        onDispose { analysisExecutor.shutdown() }
+    }
 
     AndroidView(
         factory = { ctx ->
             val previewView = PreviewView(ctx)
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-            val executor = Executors.newSingleThreadExecutor()
 
             cameraProviderFuture.addListener({
                 val cameraProvider = cameraProviderFuture.get()
@@ -140,7 +283,7 @@ private fun CameraPreviewWithScanner(onScanned: (String) -> Unit) {
                     setHints(hints)
                 }
 
-                imageAnalysis.setAnalyzer(executor) { imageProxy ->
+                imageAnalysis.setAnalyzer(analysisExecutor) { imageProxy ->
                     if (!hasScanned) {
                         val result = decodeImageProxy(reader, imageProxy)
                         if (result != null) {
@@ -153,9 +296,13 @@ private fun CameraPreviewWithScanner(onScanned: (String) -> Unit) {
 
                 try {
                     cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageAnalysis
+                    val camera = cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        imageAnalysis,
                     )
+                    onCameraReady(camera)
                 } catch (e: Exception) {
                     Log.e("QRScan", "Camera bind failed", e)
                 }
@@ -197,25 +344,92 @@ private fun decodeImageProxy(reader: MultiFormatReader, imageProxy: ImageProxy):
 @Composable
 private fun ScanOverlay() {
     val primary = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.fillMaxSize()) {
-        val scanSize = size.width * 0.7f
-        val left = (size.width - scanSize) / 2
-        val top = (size.height - scanSize) / 2
+    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+    val reduceMotion = rememberReduceMotion()
 
-        drawRect(Color.Black.copy(alpha = 0.5f))
+    val scanProgress = if (reduceMotion) {
+        0.5f
+    } else {
+        val transition = rememberInfiniteTransition(label = "qr_scan_line")
+        val value by transition.animateFloat(
+            initialValue = 0.08f,
+            targetValue = 0.92f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "qr_scan_line_y",
+        )
+        value
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+    ) {
+        val scanSize = min(size.width, size.height) * 0.68f
+        val left = (size.width - scanSize) / 2f
+        val top = (size.height - scanSize) / 2f
+        val radius = 28.dp.toPx()
+
+        // 半透明遮罩
+        drawRect(Color.Black.copy(alpha = 0.56f))
+
+        // 圆角镂空扫描窗
         drawRoundRect(
             color = Color.Transparent,
             topLeft = Offset(left, top),
             size = Size(scanSize, scanSize),
-            cornerRadius = CornerRadius(16f, 16f),
+            cornerRadius = CornerRadius(radius, radius),
             blendMode = BlendMode.Clear,
         )
+
+        // 柔和边框
         drawRoundRect(
-            color = primary,
+            color = Color.White.copy(alpha = 0.28f),
             topLeft = Offset(left, top),
             size = Size(scanSize, scanSize),
-            cornerRadius = CornerRadius(16f, 16f),
-            style = Stroke(width = 3.dp.toPx()),
+            cornerRadius = CornerRadius(radius, radius),
+            style = Stroke(width = 1.5.dp.toPx()),
+        )
+
+        // 四角 M3E 粗圆弧角标
+        val cornerStroke = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
+        val arm = 24.dp.toPx()
+        val right = left + scanSize
+        val bottom = top + scanSize
+
+        fun drawCornerArc(startX: Float, startY: Float, ctrlX: Float, ctrlY: Float, endX: Float, endY: Float) {
+            val path = Path().apply {
+                moveTo(startX, startY)
+                quadraticTo(ctrlX, ctrlY, endX, endY)
+            }
+            drawPath(path = path, color = primaryContainer, style = cornerStroke)
+        }
+
+        // 左上
+        drawCornerArc(left, top + radius + arm * 0.4f, left, top, left + radius + arm * 0.4f, top)
+        // 右上
+        drawCornerArc(right - radius - arm * 0.4f, top, right, top, right, top + radius + arm * 0.4f)
+        // 左下
+        drawCornerArc(left, bottom - radius - arm * 0.4f, left, bottom, left + radius + arm * 0.4f, bottom)
+        // 右下
+        drawCornerArc(right - radius - arm * 0.4f, bottom, right, bottom, right, bottom - radius - arm * 0.4f)
+
+        // 扫描光带
+        val lineY = top + scanSize * scanProgress
+        val inset = 22.dp.toPx()
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, primary, primaryContainer, primary, Color.Transparent),
+                startX = left + inset,
+                endX = right - inset,
+            ),
+            start = Offset(left + inset, lineY),
+            end = Offset(right - inset, lineY),
+            strokeWidth = 2.5.dp.toPx(),
+            cap = StrokeCap.Round,
         )
     }
 }

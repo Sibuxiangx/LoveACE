@@ -215,7 +215,7 @@ class PortalService(private val connection: AUFEConnection) {
     // ==================== 会话 ====================
 
     /** 会话失效时清掉缓存的 hrmResourceID，异常继续向上抛 */
-    private suspend fun <T> resettingSession(block: suspend () -> T): T {
+    internal suspend fun <T> resettingSession(block: suspend () -> T): T {
         try {
             return block()
         } catch (e: PortalFailure) {
@@ -225,7 +225,7 @@ class PortalService(private val connection: AUFEConnection) {
     }
 
     /** 门户会话只建立一次：并发调用共享同一次 SSO；失败不缓存 */
-    private suspend fun ensureSession(): String {
+    internal suspend fun ensureSession(): String {
         hrmResourceID?.let { return it }
         if (System.currentTimeMillis() < interceptedUntil) {
             throw PortalFailure.ParseError("学校 VPN 暂时拦截了门户请求，请彻底退出 App 后重新打开再试")
@@ -316,18 +316,29 @@ class PortalService(private val connection: AUFEConnection) {
             .toString()
     }
 
-    private fun apiURL(path: String): String = "$BASE_URL$path?sf_request_type=fetch"
+    internal fun clearCachedSession() {
+        hrmResourceID = null
+    }
 
-    private fun apiHeaders(): Map<String, String> {
+    internal fun apiURL(path: String): String = buildApiUrl(path, emptyMap())
+
+    internal fun apiURL(path: String, query: Map<String, String>): String = buildApiUrl(path, query)
+
+    internal fun apiHeaders(
+        refererPath: String = "/spa/portal/static/index.html",
+        includeXRequestedWith: Boolean = true,
+    ): Map<String, String> {
         val headers = mutableMapOf(
-            "X-Requested-With" to "XMLHttpRequest",
-            "Referer" to "$BASE_URL/spa/portal/static/index.html",
+            "Referer" to "$BASE_URL$refererPath",
         )
+        if (includeXRequestedWith) {
+            headers["X-Requested-With"] = "XMLHttpRequest"
+        }
         connection.twfId?.let { headers["sdp-app-session"] = it }
         return headers
     }
 
-    private fun simpleClient(): HttpClient = try {
+    internal fun simpleClient(): HttpClient = try {
         connection.simpleClient
     } catch (_: UninitializedPropertyAccessException) {
         throw PortalFailure.NoSession
@@ -342,7 +353,7 @@ class PortalService(private val connection: AUFEConnection) {
     // ==================== 错误与通用 ====================
 
     /** 统一把异常转成界面可直接显示的结果；只记录步骤名与异常类型，不记录内容 */
-    private suspend fun <T> portalCall(step: String, block: suspend () -> T): UniResponse<T> =
+    internal suspend fun <T> portalCall(step: String, block: suspend () -> T): UniResponse<T> =
         withContext(Dispatchers.IO) {
             try {
                 UniResponse.success<T>(block())
@@ -373,7 +384,28 @@ class PortalService(private val connection: AUFEConnection) {
         const val ACCESS_PAGE_SIZE = 10
         const val CONSUMPTION_PAGE_SIZE = 100
 
+        /**
+         * 构造门户 VPN API URL。
+         * 深信服 EasyConnect 网关要求 `sf_request_type=fetch` 严格位于 query 末尾且仅出现一次，
+         * 否则网关会直接本地返回空 404，请求不会转发至学校 e-cology。
+         */
+        internal fun buildApiUrl(path: String, query: Map<String, String> = emptyMap()): String {
+            val builder = HttpUrl.Builder()
+                .scheme("http")
+                .host(VPN_HOST)
+                .port(VPN_PORT)
+                .encodedPath(path)
+            query.forEach { (k, v) ->
+                if (k != "sf_request_type") {
+                    builder.addQueryParameter(k, v)
+                }
+            }
+            builder.addQueryParameter("sf_request_type", "fetch")
+            return builder.build().toString()
+        }
+
         private const val TAG = "PortalService"
+        private const val VPN_HOST = "all-aufe-edu-cn-s.vpn2.aufe.edu.cn"
         private const val BASE_URL = "http://all-aufe-edu-cn-s.vpn2.aufe.edu.cn:8118"
         private const val VPN_PORT = 8118
         private const val SSO_ENTRY_URL =
@@ -413,7 +445,7 @@ class PortalService(private val connection: AUFEConnection) {
 }
 
 /** 门户内部失败；message 即界面文案 */
-private sealed class PortalFailure(message: String) : Exception(message) {
+internal sealed class PortalFailure(message: String) : Exception(message) {
     object SessionExpired : PortalFailure("门户会话已失效，请重新登录")
     object NoSession : PortalFailure("请先登录")
     object EmptyResponse : PortalFailure("门户没有返回数据")
@@ -434,9 +466,9 @@ private class Table(private val columns: List<JSONObject>, val rows: List<JSONOb
 
 private class CubePage(val table: Table, val total: Int)
 
-private class Reply(val code: Int, val errorHeader: String?, val body: ByteArray)
+internal class Reply(val code: Int, val errorHeader: String?, val body: ByteArray)
 
-private fun Response.toReply(): Reply = use { r ->
+internal fun Response.toReply(): Reply = use { r ->
     Reply(r.code, r.header("Errormsg"), r.body?.bytes() ?: ByteArray(0))
 }
 
@@ -461,7 +493,7 @@ private fun jsonInt(value: Any?): Int? = when (value) {
 /**
  * 解析 JSON 对象。空响应视为"没有返回数据"；非 JSON 且内容像 VPN 登录页的视为会话失效。
  */
-private fun parseObject(bytes: ByteArray): JSONObject {
+internal fun parseObject(bytes: ByteArray): JSONObject {
     if (bytes.isEmpty()) throw PortalFailure.EmptyResponse
     val text = String(bytes, Charsets.UTF_8)
     try {

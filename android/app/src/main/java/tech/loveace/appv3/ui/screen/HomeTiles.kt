@@ -1,62 +1,76 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package tech.loveace.appv3.ui.screen
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.BeachAccess
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import tech.loveace.appv3.data.model.AACCreditInfo
 import tech.loveace.appv3.data.model.AcademicInfo
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
-import tech.loveace.appv3.ui.components.AppLinearProgressIndicator
-import tech.loveace.appv3.ui.md3e.RibbonChip
-import tech.loveace.appv3.ui.md3e.RibbonShape
-import tech.loveace.appv3.ui.md3e.RibbonTone
-import tech.loveace.appv3.ui.md3e.ShapeBadge
+import tech.loveace.appv3.ui.designsystem.AdaptiveTwoPane
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveCircularProgress
+import tech.loveace.appv3.ui.designsystem.ExpressiveLinearProgress
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.HeroAsymmetricShape
+import tech.loveace.appv3.ui.designsystem.HeroCard
+import tech.loveace.appv3.ui.designsystem.ShimmerPlaceholder
+import tech.loveace.appv3.ui.designsystem.ShimmerScope
+import tech.loveace.appv3.ui.designsystem.expressivePressMorph
+import tech.loveace.appv3.ui.designsystem.rememberExpressiveHaptics
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.theme.LocalExtendedColors
 import tech.loveace.appv3.ui.theme.RibbonNumeric
 import tech.loveace.appv3.ui.viewmodel.SemesterStatus
 import tech.loveace.appv3.widget.dateText
 import tech.loveace.appv3.widget.daysText
 
-/** 成绩卡主数字（绩点）。 */
-private val HeroNumeric = TextStyle(
-    fontSize = 40.sp,
-    fontWeight = FontWeight(800),
-    lineHeight = 44.sp,
-    letterSpacing = (-0.5).sp,
-)
-
-/** 成绩卡的形状：左上、左下、右下 28dp，右上 64dp（参考 Kazumi 规则卡）。 */
-internal val HeroShape: Shape = RoundedCornerShape(
-    topStart = 28.dp,
-    topEnd = 64.dp,
-    bottomStart = 28.dp,
-    bottomEnd = 28.dp,
-)
+internal val HeroShape: Shape = HeroAsymmetricShape
 
 /**
- * 通用卡片：纯色容器 + 圆角 + 按压缩放（弹簧回弹）。
- * 只有传了 onClick 才有按压反馈。竖屏与横屏共用。
+ * 通用卡片容器（兼容遗留横屏调用，底层升级为 M3E 1.5 按压变形）。
  */
 @Composable
 internal fun HomeTile(
@@ -68,71 +82,225 @@ internal fun HomeTile(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "homeTileScale",
-    )
-    val clickModifier = if (onClick != null) {
-        Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
-    } else {
-        Modifier
-    }
-    Column(
-        modifier = modifier
+    val haptics = rememberExpressiveHaptics()
+    val tileModifier = if (onClick != null) {
+        modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .expressivePressMorph(interactionSource = interaction, radius = 28.dp, pressedRadius = 16.dp)
+            .background(color)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onClick = {
+                    haptics.tick()
+                    onClick()
+                },
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
             .clip(shape)
             .background(color)
-            .then(clickModifier)
-            .padding(padding),
+    }
+    Column(
+        modifier = tileModifier.padding(padding),
         content = content,
     )
 }
 
-/** 加载占位：与卡片同样的容器，中间转圈。 */
+/** 单卡扫光骨架占位（替代旧版空白转圈）。 */
 @Composable
 internal fun LoadingTile(modifier: Modifier = Modifier) {
-    HomeTile(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier,
-        padding = PaddingValues(24.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            AppCircularProgressIndicator(modifier = Modifier.size(28.dp))
+    ShimmerScope {
+        ExpressiveCard(
+            modifier = modifier.fillMaxWidth(),
+            tone = ExpressiveTone.SURFACE_LOW,
+            radius = 28.dp,
+            contentPadding = PaddingValues(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ShimmerPlaceholder(modifier = Modifier.size(40.dp), shape = CircleShape)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShimmerPlaceholder(
+                        modifier = Modifier.fillMaxWidth(0.55f).height(14.dp),
+                        shape = RoundedCornerShape(7.dp),
+                    )
+                    ShimmerPlaceholder(
+                        modifier = Modifier.fillMaxWidth(0.38f).height(11.dp),
+                        shape = RoundedCornerShape(6.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            ShimmerPlaceholder(
+                modifier = Modifier.fillMaxWidth().height(10.dp),
+                shape = RoundedCornerShape(5.dp),
+            )
         }
     }
 }
 
-/** 学期状态行：假期 / 在读 / 加载中。卡片容器由调用方决定，这里只放内容。 */
+/** 学期状态横幅骨架。 */
+@Composable
+internal fun SemesterBannerSkeleton(modifier: Modifier = Modifier) {
+    ShimmerScope {
+        ExpressiveCard(
+            modifier = modifier.fillMaxWidth(),
+            tone = ExpressiveTone.SURFACE_LOW,
+            radius = 28.dp,
+            contentPadding = PaddingValues(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ShimmerPlaceholder(modifier = Modifier.size(48.dp), shape = CircleShape)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShimmerPlaceholder(
+                        modifier = Modifier.fillMaxWidth(0.52f).height(16.dp),
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                    ShimmerPlaceholder(
+                        modifier = Modifier.fillMaxWidth(0.36f).height(12.dp),
+                        shape = RoundedCornerShape(6.dp),
+                    )
+                }
+                ShimmerPlaceholder(
+                    modifier = Modifier.width(56.dp).height(26.dp),
+                    shape = RoundedCornerShape(10.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            ShimmerPlaceholder(
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                shape = RoundedCornerShape(4.dp),
+            )
+        }
+    }
+}
+
+/** Hero 学业卡片骨架。 */
+@Composable
+internal fun AcademicCardSkeleton(modifier: Modifier = Modifier) {
+    ShimmerScope {
+        ShimmerPlaceholder(
+            modifier = modifier.fillMaxWidth().height(252.dp),
+            shape = HeroAsymmetricShape,
+        )
+    }
+}
+
+/** 半宽 Bento 卡片骨架（一卡通 / 爱安财）。 */
+@Composable
+internal fun HalfTileSkeleton(modifier: Modifier = Modifier) {
+    ShimmerScope {
+        ExpressiveCard(
+            modifier = modifier,
+            tone = ExpressiveTone.SURFACE_LOW,
+            radius = 28.dp,
+            contentPadding = PaddingValues(18.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ShimmerPlaceholder(modifier = Modifier.size(38.dp), shape = CircleShape)
+                Spacer(Modifier.weight(1f))
+                ShimmerPlaceholder(modifier = Modifier.width(44.dp).height(20.dp), shape = RoundedCornerShape(8.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            ShimmerPlaceholder(modifier = Modifier.fillMaxWidth(0.48f).height(14.dp), shape = RoundedCornerShape(7.dp))
+            Spacer(Modifier.height(8.dp))
+            ShimmerPlaceholder(modifier = Modifier.fillMaxWidth(0.72f).height(24.dp), shape = RoundedCornerShape(8.dp))
+            Spacer(Modifier.height(8.dp))
+            ShimmerPlaceholder(modifier = Modifier.fillMaxWidth().height(8.dp), shape = RoundedCornerShape(4.dp))
+        }
+    }
+}
+
+/** 首页整体同步扫光 Bento 骨架屏。 */
+@Composable
+internal fun HomeBentoSkeleton(
+    isWide: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    ShimmerScope {
+        if (isWide) {
+            AdaptiveTwoPane(
+                modifier = modifier,
+                leftWeight = 0.54f,
+                rightWeight = 0.46f,
+                isWide = true,
+                first = {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        SemesterBannerSkeleton()
+                        AcademicCardSkeleton()
+                    }
+                },
+                second = {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HalfTileSkeleton(Modifier.weight(1f))
+                            HalfTileSkeleton(Modifier.weight(1f))
+                        }
+                    }
+                },
+            )
+        } else {
+            Column(
+                modifier = modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SemesterBannerSkeleton()
+                AcademicCardSkeleton()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    HalfTileSkeleton(Modifier.weight(1f))
+                    HalfTileSkeleton(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** 学期状态行：假期倒计时 / 在读周次 / 考试周提醒。 */
 @Composable
 internal fun SemesterStatusRow(status: SemesterStatus, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     when (status) {
-        is SemesterStatus.Loading -> Box(
-            modifier.fillMaxWidth().height(48.dp),
-            contentAlignment = Alignment.Center,
+        is SemesterStatus.Loading -> SemesterBannerSkeleton(modifier)
+        is SemesterStatus.Vacation -> Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppCircularProgressIndicator(modifier = Modifier.size(24.dp))
-        }
-        is SemesterStatus.Vacation -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            ShapeBadge(
-                shape = RibbonShape.COOKIE_12,
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_12,
                 size = 48.dp,
-                color = colors.tertiaryContainer,
-                icon = Icons.Default.BeachAccess,
-                iconTint = colors.onTertiaryContainer,
+                tone = ExpressiveTone.TERTIARY,
+                icon = Icons.Rounded.BeachAccess,
             )
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("假期中", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "假期中",
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        color = colors.onSurface,
+                    )
+                    if (status.daysUntilStart != null) {
+                        ExpressivePillTag(
+                            text = "还有 ${status.daysUntilStart} 天",
+                            tone = ExpressiveTone.TERTIARY,
+                        )
+                    }
+                }
                 if (status.nextSemesterName != null) {
                     Text(
-                        "即将到来：${status.nextSemesterName}\n${status.nextStartDate} 开学（还有 ${status.daysUntilStart} 天）",
+                        text = "即将到来：${status.nextSemesterName} · ${status.nextStartDate} 开学",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
@@ -142,58 +310,106 @@ internal fun SemesterStatusRow(status: SemesterStatus, modifier: Modifier = Modi
         is SemesterStatus.InSession -> {
             val ending = status.isEnding
             val accent = if (ending) colors.error else colors.primary
-            Column(modifier) {
+            val tone = if (ending) ExpressiveTone.ERROR else ExpressiveTone.PRIMARY
+            Column(modifier = modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ShapeBadge(
-                        shape = RibbonShape.COOKIE_8,
+                    ExpressiveShapeBadge(
+                        shape = ExpressiveShapeKind.COOKIE_9,
                         size = 48.dp,
-                        color = if (ending) colors.errorContainer else colors.primaryContainer,
-                        icon = if (ending) Icons.Default.Timer else Icons.Default.School,
-                        iconTint = if (ending) colors.onErrorContainer else colors.onPrimaryContainer,
+                        tone = tone,
+                        icon = if (ending) Icons.Rounded.Timer else Icons.Rounded.School,
                     )
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(status.semesterName, style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            if (ending) "第${status.currentWeek}周 · 学期即将结束"
-                            else "第${status.currentWeek}周 · 共${status.totalWeeks}周",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            text = status.semesterName,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ExpressivePillTag(
+                                text = if (ending) "学期即将结束" else "第 ${status.currentWeek} 周",
+                                tone = tone,
+                            )
+                            Text(
+                                text = "共 ${status.totalWeeks} 周",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        "${status.currentWeek}/${status.totalWeeks}",
+                        text = "${status.currentWeek}/${status.totalWeeks}",
                         style = RibbonNumeric.Large,
                         color = accent,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                AppLinearProgressIndicator(
-                    progress = { (status.currentWeek.toFloat() / status.totalWeeks).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                Spacer(Modifier.height(14.dp))
+                ExpressiveLinearProgress(
+                    progress = { (status.currentWeek.toFloat() / status.totalWeeks.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(10.dp),
                     color = accent,
                     trackColor = colors.surfaceContainerHighest,
                 )
             }
         }
-        is SemesterStatus.ExamWeek -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            ShapeBadge(
-                shape = RibbonShape.COOKIE_8,
+        is SemesterStatus.ExamWeek -> Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_7,
                 size = 48.dp,
-                color = colors.errorContainer,
-                icon = Icons.Default.Quiz,
-                iconTint = colors.onErrorContainer,
+                tone = ExpressiveTone.ERROR,
+                icon = Icons.Rounded.Quiz,
             )
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("考试周", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val exam = status.nextExam
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "考试周",
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        color = colors.onSurface,
+                    )
+                    val countdown = exam.daysText()
+                    if (countdown.isNotEmpty()) {
+                        ExpressivePillTag(
+                            text = countdown,
+                            tone = ExpressiveTone.ERROR,
+                            filled = true,
+                        )
+                    }
+                }
                 Text(
-                    "下一场：${exam.courseName}\n" + listOf(exam.dateText(), exam.timeText, exam.location, exam.daysText())
-                        .filter { it.isNotEmpty() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    text = "下一场：${exam.courseName}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                val meta = listOf(exam.dateText(), exam.timeText, exam.location)
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" · ")
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         is SemesterStatus.Error -> Unit
@@ -201,38 +417,57 @@ internal fun SemesterStatusRow(status: SemesterStatus, modifier: Modifier = Modi
 }
 
 /**
- * 成绩卡（整体一张）：主色大圆角卡，三段式——
- * 顶部绩点数字 + 绩点环；中部均分与均分排名；底部课程计数一条。
- * 竖屏与横屏共用。
+ * 首页 Hero 学业卡：
+ * 非对称大圆角主色卡 + RibbonNumeric.XL 绩点 + M3 1.5 波形 GPA 环 + 均分/排名块 + 课程计数条。
  */
 @Composable
-internal fun AcademicCard(info: AcademicInfo, modifier: Modifier = Modifier) {
+internal fun AcademicCard(
+    info: AcademicInfo,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
-    HomeTile(
-        color = colors.primary,
-        modifier = modifier,
-        shape = HeroShape,
-        padding = PaddingValues(20.dp),
+    val gpaProgress = (info.gpa / 5.0).toFloat().coerceIn(0f, 1f)
+
+    HeroCard(
+        modifier = modifier.fillMaxWidth(),
+        tone = ExpressiveTone.PRIMARY,
+        filled = true,
+        shape = HeroAsymmetricShape,
+        contentPadding = PaddingValues(22.dp),
+        onClick = onClick,
     ) {
-        // 顶部：绩点 + 绩点环
+        // 顶部：绩点 + 波形绩点环
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "绩点 / 5.0",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onPrimary.copy(alpha = 0.8f),
+                    text = "绩点 / 5.0",
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    color = colors.onPrimary.copy(alpha = 0.82f),
                 )
-                Text("%.2f".format(info.gpa), style = HeroNumeric, color = colors.onPrimary)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "%.2f".format(info.gpa),
+                    style = RibbonNumeric.XL,
+                    color = colors.onPrimary,
+                )
             }
-            AppCircularProgressIndicator(
-                progress = { (info.gpa / 5.0).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.size(64.dp),
-                color = colors.onPrimary,
-                trackColor = colors.primaryContainer,
-            )
+            Box(contentAlignment = Alignment.Center) {
+                ExpressiveCircularProgress(
+                    progress = { gpaProgress },
+                    modifier = Modifier.size(72.dp),
+                    color = colors.onPrimary,
+                    trackColor = colors.onPrimary.copy(alpha = 0.24f),
+                )
+                Text(
+                    text = "${(gpaProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMediumEmphasized,
+                    color = colors.onPrimary,
+                )
+            }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         // 中部：均分与均分排名
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -250,25 +485,25 @@ internal fun AcademicCard(info: AcademicInfo, modifier: Modifier = Modifier) {
             )
         }
         if (info.averageScore > 0.0 || info.hasAverageRank) {
-            Spacer(Modifier.height(10.dp))
-            AppLinearProgressIndicator(
+            Spacer(Modifier.height(12.dp))
+            ExpressiveLinearProgress(
                 progress = {
                     if (info.hasAverageRank) info.averageRankProgress
                     else (info.averageScore / 100.0).toFloat().coerceIn(0f, 1f)
                 },
-                modifier = Modifier.fillMaxWidth().height(4.dp),
+                modifier = Modifier.fillMaxWidth().height(8.dp),
                 color = colors.onPrimary,
-                trackColor = colors.primaryContainer,
+                trackColor = colors.onPrimary.copy(alpha = 0.24f),
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         // 底部：课程计数一条
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
-            color = colors.onPrimary.copy(alpha = 0.12f),
+            color = colors.onPrimary.copy(alpha = 0.14f),
             contentColor = colors.onPrimary,
         ) {
             Row(
@@ -296,7 +531,6 @@ internal fun AcademicCard(info: AcademicInfo, modifier: Modifier = Modifier) {
     }
 }
 
-/** 成绩卡内的指标块：primaryContainer 底色，嵌在主色卡里。 */
 @Composable
 private fun HeroMetric(
     label: String,
@@ -312,13 +546,21 @@ private fun HeroMetric(
         contentColor = colors.onPrimaryContainer,
     ) {
         Column(
-            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(label, style = RibbonNumeric.Caption, color = colors.onPrimaryContainer.copy(alpha = 0.8f))
-            Text(value, style = RibbonNumeric.Medium, color = colors.onPrimaryContainer)
             Text(
-                supporting,
+                text = label,
+                style = RibbonNumeric.Caption,
+                color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+            Text(
+                text = value,
+                style = RibbonNumeric.Medium,
+                color = colors.onPrimaryContainer,
+            )
+            Text(
+                text = supporting,
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onPrimaryContainer.copy(alpha = 0.8f),
             )
@@ -326,7 +568,6 @@ private fun HeroMetric(
     }
 }
 
-/** 课程计数的一格：数字在上，标签在下。alert 时数字标红。 */
 @Composable
 private fun CourseCount(
     label: String,
@@ -337,23 +578,19 @@ private fun CourseCount(
     val colors = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            text = value,
+            style = MaterialTheme.typography.titleLargeEmphasized,
             color = if (alert) colors.errorContainer else colors.onPrimary,
         )
         Text(
-            label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = colors.onPrimary.copy(alpha = 0.8f),
+            color = colors.onPrimary.copy(alpha = 0.82f),
         )
     }
 }
 
-/**
- * 一卡通卡：左上图标，余额为主数字。
- * onClick 为空时不显示箭头（横屏没有详情导航）。
- */
+/** 一卡通卡：多边形徽章 + 余额主数字 + 点击直达一卡通详情。 */
 @Composable
 internal fun YktTile(
     balanceText: String,
@@ -361,62 +598,106 @@ internal fun YktTile(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    HomeTile(
-        color = colors.surfaceContainerHigh,
+    ExpressiveCard(
         modifier = modifier,
-        padding = PaddingValues(18.dp),
+        tone = ExpressiveTone.SURFACE_HIGH,
+        radius = 28.dp,
+        contentPadding = PaddingValues(18.dp),
         onClick = onClick,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.CreditCard, null, modifier = Modifier.size(24.dp), tint = colors.primary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.COOKIE_7,
+                size = 40.dp,
+                tone = ExpressiveTone.PRIMARY,
+                icon = Icons.Rounded.CreditCard,
+            )
             Spacer(Modifier.weight(1f))
             if (onClick != null) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant)
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                )
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Text("一卡通", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-        Text(balanceText, style = RibbonNumeric.Large, color = colors.primary)
-        Text("卡片余额", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "一卡通",
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = colors.onSurface,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = balanceText,
+            style = RibbonNumeric.Large,
+            color = colors.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "卡片余额",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
     }
 }
 
-/** 爱安财卡：毕业要求总分与达标状态，底部是进度条。 */
+/** 爱安财卡：毕业要求总分与达标状态，底部使用 M3 1.5 波形线性进度条。 */
 @Composable
-internal fun AacTile(info: AACCreditInfo, modifier: Modifier = Modifier) {
+internal fun AacTile(
+    info: AACCreditInfo,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val success = LocalExtendedColors.current.success
-    HomeTile(color = colors.tertiaryContainer, modifier = modifier, padding = PaddingValues(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.VolunteerActivism,
-                null,
-                modifier = Modifier.size(24.dp),
-                tint = colors.onTertiaryContainer,
+    ExpressiveCard(
+        modifier = modifier,
+        tone = ExpressiveTone.TERTIARY,
+        filled = false,
+        radius = 28.dp,
+        contentPadding = PaddingValues(18.dp),
+        onClick = onClick,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.CLOVER_4,
+                size = 40.dp,
+                containerColor = colors.onTertiaryContainer.copy(alpha = 0.14f),
+                contentColor = colors.onTertiaryContainer,
+                icon = Icons.Rounded.VolunteerActivism,
             )
             Spacer(Modifier.weight(1f))
-            RibbonChip(
-                if (info.isTypeAdopt) "已达标" else "未达标",
-                tone = if (info.isTypeAdopt) RibbonTone.SUCCESS else RibbonTone.WARNING,
-                icon = if (info.isTypeAdopt) Icons.Default.CheckCircle else Icons.Default.Cancel,
+            ExpressivePillTag(
+                text = if (info.isTypeAdopt) "已达标" else "未达标",
+                tone = if (info.isTypeAdopt) ExpressiveTone.SUCCESS else ExpressiveTone.WARNING,
+                icon = if (info.isTypeAdopt) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
             )
         }
-        Spacer(Modifier.height(18.dp))
-        Text("爱安财", style = MaterialTheme.typography.titleMedium, color = colors.onTertiaryContainer)
+        Spacer(Modifier.height(16.dp))
         Text(
-            "${"%.1f".format(info.totalScore)} / 10 分",
-            style = RibbonNumeric.Medium,
+            text = "爱安财",
+            style = MaterialTheme.typography.titleMediumEmphasized,
             color = colors.onTertiaryContainer,
         )
+        Spacer(Modifier.height(2.dp))
         Text(
-            "毕业要求总分",
+            text = "${"%.1f".format(info.totalScore)} / 10 分",
+            style = RibbonNumeric.Medium,
+            color = colors.onTertiaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "毕业要求总分",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onTertiaryContainer.copy(alpha = 0.8f),
         )
         Spacer(Modifier.height(12.dp))
-        AppLinearProgressIndicator(
+        ExpressiveLinearProgress(
             progress = { (info.totalScore / 10.0).toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(8.dp),
+            modifier = Modifier.fillMaxWidth().height(10.dp),
             color = if (info.isTypeAdopt) success else colors.onTertiaryContainer,
             trackColor = colors.onTertiaryContainer.copy(alpha = 0.16f),
         )

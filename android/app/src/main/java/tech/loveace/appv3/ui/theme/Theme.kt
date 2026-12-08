@@ -5,11 +5,13 @@ import android.app.Application
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -20,9 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Density
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -31,6 +31,8 @@ import com.materialkolor.palettes.TonalPalette
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tech.loveace.appv3.ui.designsystem.LocalIsWideScreen
+import tech.loveace.appv3.ui.designsystem.LocalWindowWidthSizeClass
 
 /** 全局可读的深色模式状态，由 RibbonTheme 提供 */
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
@@ -145,6 +147,7 @@ private fun schemeFromPreset(preset: ThemePreset, isDark: Boolean): ColorScheme 
 @Composable
 fun RibbonTheme(
     themeViewModel: ThemeViewModel = viewModel(),
+    windowWidthSizeClass: WindowWidthSizeClass? = null,
     content: @Composable () -> Unit,
 ) {
     val config by themeViewModel.themeConfig.collectAsStateWithLifecycle()
@@ -164,47 +167,35 @@ fun RibbonTheme(
         }
         else -> schemeFromPreset(preset, isDark)
     }
-    // 壁纸取色模式下 success/warning 仍由预设算法提供（系统动态 scheme 没有这两个角色）
     val extendedColors = remember(preset, isDark) { extendedColorsFromPreset(isDark) }
 
-    // MaterialExpressiveTheme 在 material3 1.4 里还是 internal；expressive 语义由
-    // 自建 md3e 组件（花形/按压 morph/自绘 wavy）承载，主题入口用 MaterialTheme。
-    MaterialTheme(
+    val configuration = LocalConfiguration.current
+    val widthSizeClass = windowWidthSizeClass ?: when {
+        configuration.screenWidthDp >= 840 -> WindowWidthSizeClass.Expanded
+        configuration.screenWidthDp >= 600 -> WindowWidthSizeClass.Medium
+        else -> WindowWidthSizeClass.Compact
+    }
+    val isWideScreen = widthSizeClass != WindowWidthSizeClass.Compact
+
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = AppShapes,
         typography = AppTypography,
     ) {
-        // 基于设计基准宽度 392dp（Pixel 7 中型手机）做等比密度缩放
-        // 小屏设备 dp 值自动缩小，大屏设备保持不变（不放大）
-        val configuration = LocalConfiguration.current
-        val systemDensity = LocalDensity.current
-        val screenWidthDp = configuration.screenWidthDp.toFloat()
-        val screenHeightDp = configuration.screenHeightDp.toFloat()
-        val isLandscape = screenWidthDp > screenHeightDp
-        val designWidthDp = if (isLandscape) 780f else 420f
-        val scaledDensity = remember(screenWidthDp, screenHeightDp, systemDensity) {
-            if (screenWidthDp < designWidthDp) {
-                val scale = screenWidthDp / designWidthDp
-                Density(
-                    density = systemDensity.density * scale,
-                    fontScale = systemDensity.fontScale,
-                )
-            } else {
-                systemDensity
-            }
-        }
-
         CompositionLocalProvider(
             LocalExtendedColors provides extendedColors,
-            LocalDensity provides scaledDensity,
             LocalIsDarkTheme provides isDark,
+            LocalWindowWidthSizeClass provides widthSizeClass,
+            LocalIsWideScreen provides isWideScreen,
         ) {
-        // 同步 window 背景色，防止深色模式切换时闪白
-        val view = LocalView.current
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.decorView.setBackgroundColor(colorScheme.surface.toArgb())
-        }
-        content()
+            // 同步 window 背景色，防止深色模式切换时闪白
+            val view = LocalView.current
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                window.decorView.setBackgroundColor(colorScheme.surface.toArgb())
+            }
+            content()
         }
     }
 }

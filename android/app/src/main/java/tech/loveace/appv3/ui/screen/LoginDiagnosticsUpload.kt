@@ -2,28 +2,30 @@ package tech.loveace.appv3.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,15 +37,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tech.loveace.appv3.diagnostics.DiagnosticsUploadState
 import tech.loveace.appv3.diagnostics.DiagnosticsUploadSuccess
 import tech.loveace.appv3.service.QqGroupManifest
 import tech.loveace.appv3.service.QqGroupService
-import tech.loveace.appv3.ui.components.AppCircularProgressIndicator
 import tech.loveace.appv3.ui.components.QqGroupPopup
+import tech.loveace.appv3.ui.designsystem.ExpressiveBottomSheet
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.LocalExpressiveSnack
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 
 /**
  * 登录页「分享登录诊断」区域（错误提示下方）：
@@ -68,26 +76,28 @@ internal fun LoginDiagnosticsUploadSection(
                 showConsent = true
             },
             enabled = !uploading,
+            shape = CircleShape,
         ) {
             if (uploading) {
-                AppCircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
+                ExpressiveLoadingIndicator(
+                    modifier = Modifier.size(18.dp),
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("上传中…")
             } else {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Share, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("分享登录诊断")
             }
         }
         if (state is DiagnosticsUploadState.Failed) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                uploadErrorMessage(state.code),
+                text = uploadErrorMessage(state.code),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -95,18 +105,37 @@ internal fun LoginDiagnosticsUploadSection(
     if (showConsent) {
         AlertDialog(
             onDismissRequest = { showConsent = false },
-            title = { Text("上传登录诊断") },
+            shape = RoundedCornerShape(28.dp),
+            icon = {
+                ExpressiveShapeBadge(
+                    shape = ExpressiveShapeKind.COOKIE_7,
+                    size = 44.dp,
+                    tone = ExpressiveTone.PRIMARY,
+                    icon = Icons.Rounded.Share,
+                )
+            },
+            title = { Text("上传登录诊断", style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Text("将上传最近 $consentCount 次登录的脱敏诊断（学号部分隐藏，密码、Cookie、令牌等已替换为占位符）。链接 3 天后失效。是否继续？")
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showConsent = false
-                    onUpload()
-                }) { Text("上传") }
+                Button(
+                    onClick = {
+                        showConsent = false
+                        onUpload()
+                    },
+                    shape = CircleShape,
+                ) {
+                    Text("上传")
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showConsent = false }) { Text("取消") }
+                TextButton(
+                    onClick = { showConsent = false },
+                    shape = CircleShape,
+                ) {
+                    Text("取消")
+                }
             },
         )
     }
@@ -121,6 +150,7 @@ internal fun LoginDiagnosticsUploadSection(
 @Composable
 private fun DiagnosticsUploadResultSheet(result: DiagnosticsUploadSuccess, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
+    val snack = LocalExpressiveSnack.current
     var copied by remember { mutableStateOf(false) }
     var manifest by remember { mutableStateOf<QqGroupManifest?>(null) }
     var showGroup by remember { mutableStateOf(false) }
@@ -133,45 +163,90 @@ private fun DiagnosticsUploadResultSheet(result: DiagnosticsUploadSuccess, onDis
         }
     }
 
-    ModalBottomSheet(
+    ExpressiveBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        skipPartiallyExpanded = true,
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("诊断已上传", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "内容已脱敏，链接 3 天后失效。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SelectionContainer {
-                Text(result.url, style = MaterialTheme.typography.bodyMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ExpressiveShapeBadge(
+                    shape = ExpressiveShapeKind.COOKIE_7,
+                    size = 44.dp,
+                    tone = ExpressiveTone.SUCCESS,
+                    icon = Icons.Rounded.Check,
+                )
+                Column {
+                    Text("诊断已上传", style = MaterialTheme.typography.titleLargeEmphasized)
+                    Text(
+                        text = "内容已脱敏，链接 3 天后失效。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                tone = ExpressiveTone.SURFACE_HIGH,
+                radius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = result.url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
             Button(
                 onClick = {
                     clipboard.setText(AnnotatedString(result.url))
                     copied = true
+                    snack?.show(
+                        message = "诊断链接已复制",
+                        icon = Icons.Rounded.Check,
+                        tone = ExpressiveTone.SUCCESS,
+                    )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = CircleShape,
             ) {
-                Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp))
+                Icon(
+                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.width(8.dp))
-                Text("复制链接")
+                Text(if (copied) "已复制链接" else "复制链接", style = MaterialTheme.typography.titleMedium)
             }
             manifest?.let {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    "遇到问题可以加入用户群，把链接发给开发者，定位会更快。",
+                    text = "遇到问题可以加入用户群，把链接发给开发者，定位会更快。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = { showGroup = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Groups, null, modifier = Modifier.size(18.dp))
+                OutlinedButton(
+                    onClick = { showGroup = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(Icons.Rounded.Groups, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("加入用户群")
+                    Text("加入用户群", style = MaterialTheme.typography.titleSmallEmphasized)
                 }
             }
         }

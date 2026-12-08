@@ -1,18 +1,73 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package tech.loveace.appv3.ui.screen
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Pending
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,599 +78,1215 @@ import tech.loveace.appv3.data.model.LaborClubActivity
 import tech.loveace.appv3.data.model.LaborClubInfo
 import tech.loveace.appv3.data.model.LaborClubProgressInfo
 import tech.loveace.appv3.data.model.SignItem
-import tech.loveace.appv3.ui.components.*
-import tech.loveace.appv3.ui.md3e.*
-import tech.loveace.appv3.ui.theme.LocalExtendedColors
+import tech.loveace.appv3.ui.designsystem.AdaptiveTwoPane
+import tech.loveace.appv3.ui.designsystem.ExpressiveArrival
+import tech.loveace.appv3.ui.designsystem.ExpressiveBottomSheet
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
+import tech.loveace.appv3.ui.designsystem.ExpressiveIconAction
+import tech.loveace.appv3.ui.designsystem.ExpressiveLinearProgress
+import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
+import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
+import tech.loveace.appv3.ui.designsystem.ExpressivePullToRefreshBox
+import tech.loveace.appv3.ui.designsystem.ExpressiveSectionHeader
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedColumn
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedRow
+import tech.loveace.appv3.ui.designsystem.ExpressiveSegmentedSelector
+import tech.loveace.appv3.ui.designsystem.ExpressiveShapeBadge
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateKind
+import tech.loveace.appv3.ui.designsystem.ExpressiveStateView
+import tech.loveace.appv3.ui.designsystem.ExpressiveTone
+import tech.loveace.appv3.ui.designsystem.ExpressiveTopAppBar
+import tech.loveace.appv3.ui.designsystem.HeroAndListSkeleton
+import tech.loveace.appv3.ui.designsystem.HeroCard
+import tech.loveace.appv3.ui.designsystem.LocalExpressiveSnack
+import tech.loveace.appv3.ui.designsystem.LocalIsWideScreen
+import tech.loveace.appv3.ui.designsystem.ReadableContentBox
+import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
+import tech.loveace.appv3.ui.designsystem.expressiveSegmentedItems
+import tech.loveace.appv3.ui.designsystem.expressiveToneColors
+import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
 import tech.loveace.appv3.ui.theme.RibbonNumeric
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
 import tech.loveace.appv3.ui.viewmodel.LaborClubUiState
 import tech.loveace.appv3.ui.viewmodel.LaborClubViewModel
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LaborClubScreen(
     authViewModel: AuthViewModel,
-    onBack: () -> Unit,
-    onNavigateToScan: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onNavigateToScan: () -> Unit = {},
     vm: LaborClubViewModel = viewModel(),
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snack = LocalExpressiveSnack.current
+    val fallbackSnackState = remember { SnackbarHostState() }
+    val isWide = LocalIsWideScreen.current
+    val bottomPadding = expressiveListBottomPadding()
+
     var selectedTab by remember { mutableIntStateOf(0) }
-    var showDetailSheet by remember { mutableStateOf<LaborClubActivity?>(null) }
+    var detailSheetActivity by remember { mutableStateOf<LaborClubActivity?>(null) }
+    var quickEnrollActivity by remember { mutableStateOf<LaborClubActivity?>(null) }
+    var submittingActivityId by remember { mutableStateOf<String?>(null) }
+
+    var ongoingExpanded by remember { mutableStateOf(true) }
+    var finishedExpanded by remember { mutableStateOf(true) }
+    var availableExpanded by remember { mutableStateOf(true) }
+    var fullExpanded by remember { mutableStateOf(false) }
+    var notStartedExpanded by remember { mutableStateOf(false) }
+    var expiredExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(authViewModel.laborClubService) {
-        authViewModel.laborClubService?.let { vm.init(it); vm.loadAll() }
+        authViewModel.laborClubService?.let {
+            vm.init(it)
+            vm.loadAll()
+        }
     }
+
     LaunchedEffect(state.signInResult) {
-        state.signInResult?.let {
-            snackbarHostState.showSnackbar(if (it.isSuccess) "✅ ${it.msg}" else "❌ ${it.msg}")
+        state.signInResult?.let { result ->
+            val msg = result.msg.ifBlank { if (result.isSuccess) "签到成功" else "签到失败" }
+            if (snack != null) {
+                snack.show(
+                    message = msg,
+                    icon = if (result.isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                    tone = if (result.isSuccess) ExpressiveTone.SUCCESS else ExpressiveTone.ERROR,
+                )
+            } else {
+                fallbackSnackState.showSnackbar(if (result.isSuccess) "✅ $msg" else "❌ $msg")
+            }
             vm.clearSignInResult()
         }
     }
+
     LaunchedEffect(state.applyResult) {
-        state.applyResult?.let {
-            snackbarHostState.showSnackbar(it)
+        state.applyResult?.let { msg ->
+            submittingActivityId = null
+            val ok = msg.contains("成功")
+            if (snack != null) {
+                snack.show(
+                    message = msg,
+                    icon = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+                    tone = if (ok) ExpressiveTone.SUCCESS else ExpressiveTone.WARNING,
+                )
+            } else {
+                fallbackSnackState.showSnackbar(msg)
+            }
             vm.clearApplyResult()
         }
     }
 
+    fun triggerSingleFireApply(activityId: String) {
+        if (submittingActivityId != null || authViewModel.laborClubService == null) return
+        submittingActivityId = activityId
+        vm.applyActivity(activityId)
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("劳动俱乐部") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
+            ExpressiveTopAppBar(
+                title = "劳动俱乐部",
+                onBack = onBack,
                 actions = {
-                    IconButton(onClick = onNavigateToScan) { Icon(Icons.Default.QrCodeScanner, "扫码签到") }
-                    IconButton(onClick = { vm.loadAll() }) { Icon(Icons.Default.Sync, "刷新") }
+                    ExpressiveIconAction(
+                        icon = Icons.Rounded.QrCodeScanner,
+                        contentDescription = "扫码签到",
+                        onClick = onNavigateToScan,
+                        shape = ExpressiveShapeKind.SQUARE,
+                        tone = ExpressiveTone.PRIMARY,
+                    )
+                    ExpressiveIconAction(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "刷新",
+                        onClick = { vm.loadAll() },
+                        shape = ExpressiveShapeKind.COOKIE_7,
+                        enabled = !state.isLoading,
+                    )
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { if (snack == null) SnackbarHost(fallbackSnackState) },
+        containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
-        when {
-            state.isLoading && state.progress == null -> LoadingScreen()
-            state.error != null && state.progress == null -> ErrorScreen(state.error!!) { vm.loadAll() }
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // 进度卡片
-                state.progress?.let { item { ProgressCard(it) } }
-
-                // 俱乐部信息
-                if (state.clubs.isNotEmpty()) {
-                    item { ClubsSection(state.clubs) }
-                }
-
-                // Tab 切换
-                item {
-                    TabRow(selectedTab, state)
-                    { selectedTab = it }
-                }
-
-                // 内容
-                when (selectedTab) {
-                    0 -> myActivitiesContent(state, onActivityClick = { showDetailSheet = it })
-                    1 -> addActivitiesContent(state, vm, onActivityClick = { showDetailSheet = it })
-                }
-            }
-        }
-    }
-
-    // 活动详情 BottomSheet
-    showDetailSheet?.let { activity ->
-        ActivityDetailSheet(activity, state, vm) { showDetailSheet = null }
-    }
-}
-
-// ── Tab Row ──
-@Composable
-private fun TabRow(selectedTab: Int, state: LaborClubUiState, onTabSelected: (Int) -> Unit) {
-    val tabs = listOf("我的活动" to state.joinedActivities.size, "添加活动" to state.addActivitiesTotalCount)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        tabs.forEachIndexed { index, (label, count) ->
-            SegmentedButton(
-                selected = selectedTab == index,
-                onClick = { onTabSelected(index) },
-                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
-            ) {
-                Text("$label ($count)")
-            }
-        }
-    }
-}
-
-
-// ── 进度卡片 ──
-
-@Composable
-private fun ProgressCard(progress: LaborClubProgressInfo) {
-    val isCompleted = progress.isCompleted
-    val variant = if (isCompleted) RibbonCardVariant.SUCCESS_CONTAINER else RibbonCardVariant.WARNING_CONTAINER
-    val onCard = ribbonContentColor(variant)
-    val extended = LocalExtendedColors.current
-    RibbonCard(
-        Modifier.fillMaxWidth(),
-        variant = variant,
-        radius = 32.dp,
-        padding = PaddingValues(22.dp),
-    ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("劳动修课进度", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    color = onCard)
-                Spacer(Modifier.weight(1f))
-                RibbonChip(
-                    if (isCompleted) "已达标" else "未达标",
-                    tone = if (isCompleted) RibbonTone.SUCCESS else RibbonTone.WARNING,
-                    filled = true,
-                    icon = if (isCompleted) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${progress.finishCount}", style = RibbonNumeric.Large, color = onCard)
-                Text(" / 10", style = MaterialTheme.typography.titleLarge,
-                    color = onCard.copy(alpha = 0.78f))
-                Spacer(Modifier.width(8.dp))
-                Text("次", style = MaterialTheme.typography.bodyMedium,
-                    color = onCard.copy(alpha = 0.78f), modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            AppLinearProgressIndicator(
-                progress = { (progress.progress / 100.0).coerceIn(0.0, 1.0).toFloat() },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = onCard,
-                trackColor = onCard.copy(alpha = 0.2f),
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("${"%.0f".format(progress.progress)}%", style = RibbonNumeric.Caption, color = onCard.copy(alpha = 0.78f))
-            if (!isCompleted) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, null, modifier = Modifier.size(14.dp), tint = extended.warning)
-                        Spacer(Modifier.width(6.dp))
-                        Text("还需完成 ${10 - progress.finishCount} 次活动",
-                            style = MaterialTheme.typography.labelSmall, color = extended.warning)
+        ExpressivePullToRefreshBox(
+            isRefreshing = state.isLoading && state.progress != null,
+            onRefresh = { vm.loadAll() },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when {
+                state.isLoading && state.progress == null -> {
+                    ReadableContentBox(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                    ) {
+                        HeroAndListSkeleton(heroHeight = 196.dp, rows = 5)
                     }
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("点击活动可以查看详情（包含报名时间和教室）", style = MaterialTheme.typography.labelSmall, color = onCard.copy(alpha = 0.78f))
-        }
-    }
-}
-
-// ── 俱乐部信息 ──
-@Composable
-private fun ClubsSection(clubs: List<LaborClubInfo>) {
-    var expanded by remember { mutableStateOf(false) }
-    RibbonCard(Modifier.fillMaxWidth().animateContentSize(), variant = RibbonCardVariant.SURFACE_LOW,
-        radius = 28.dp, padding = PaddingValues(0.dp)) {
-        Column {
-            ListItem(
-                headlineContent = { Text("已加入俱乐部", fontWeight = FontWeight.Bold) },
-                supportingContent = { Text("${clubs.size} 个俱乐部") },
-                leadingContent = {
-                    ShapeBadge(
-                        shape = RibbonShape.COOKIE_8,
-                        size = 40.dp,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        icon = Icons.Default.Groups,
-                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    )
-                },
-                trailingContent = {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null,
-                        tint = MaterialTheme.colorScheme.primary)
-                },
-                modifier = Modifier.clickable { expanded = !expanded },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-            if (expanded) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    clubs.forEach { club ->
-                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                ShapeBadge(
-                                    shape = RibbonShape.COOKIE_6,
-                                    size = 36.dp,
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    icon = Icons.Default.Groups,
-                                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(club.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    if (!club.typeName.isNullOrEmpty()) {
-                                        Text(club.typeName, style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                state.error != null && state.progress == null -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ExpressiveStateView(
+                            kind = ExpressiveStateKind.ERROR,
+                            title = "加载劳动俱乐部失败",
+                            description = state.error,
+                            actionText = "重试",
+                            onAction = { vm.loadAll() },
+                        )
+                    }
+                }
+                isWide -> {
+                    AdaptiveTwoPane(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        leftWeight = 0.40f,
+                        rightWeight = 0.60f,
+                        horizontalGap = 20.dp,
+                        isWide = true,
+                        first = {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                state.progress?.let { progress ->
+                                    item(key = "progress_hero") {
+                                        ExpressiveArrival(order = 0) {
+                                            LaborProgressHeroCard(progress = progress)
+                                        }
                                     }
                                 }
-                                Text("${club.memberNum} 人", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (state.clubs.isNotEmpty()) {
+                                    item(key = "clubs_section") {
+                                        ExpressiveArrival(order = 1) {
+                                            ClubsCollapsibleSection(
+                                                clubs = state.clubs,
+                                                initiallyExpanded = true,
+                                            )
+                                        }
+                                    }
+                                }
                             }
+                        },
+                        second = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = 12.dp),
+                            ) {
+                                LaborTabSelector(
+                                    selectedTab = selectedTab,
+                                    state = state,
+                                    onSelect = { selectedTab = it },
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                )
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(bottom = bottomPadding),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    laborTabActivities(
+                                        selectedTab = selectedTab,
+                                        state = state,
+                                        ongoingExpanded = ongoingExpanded,
+                                        onToggleOngoing = { ongoingExpanded = !ongoingExpanded },
+                                        finishedExpanded = finishedExpanded,
+                                        onToggleFinished = { finishedExpanded = !finishedExpanded },
+                                        availableExpanded = availableExpanded,
+                                        onToggleAvailable = { availableExpanded = !availableExpanded },
+                                        fullExpanded = fullExpanded,
+                                        onToggleFull = { fullExpanded = !fullExpanded },
+                                        notStartedExpanded = notStartedExpanded,
+                                        onToggleNotStarted = { notStartedExpanded = !notStartedExpanded },
+                                        expiredExpanded = expiredExpanded,
+                                        onToggleExpired = { expiredExpanded = !expiredExpanded },
+                                        submittingActivityId = submittingActivityId,
+                                        onActivityClick = { detailSheetActivity = it },
+                                        onQuickEnroll = { quickEnrollActivity = it },
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                else -> {
+                    ReadableContentBox(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 12.dp,
+                                bottom = bottomPadding,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            state.progress?.let { progress ->
+                                item(key = "progress_hero") {
+                                    ExpressiveArrival(order = 0) {
+                                        LaborProgressHeroCard(progress = progress)
+                                    }
+                                }
+                            }
+                            if (state.clubs.isNotEmpty()) {
+                                item(key = "clubs_section") {
+                                    ExpressiveArrival(order = 1) {
+                                        ClubsCollapsibleSection(
+                                            clubs = state.clubs,
+                                            initiallyExpanded = false,
+                                        )
+                                    }
+                                }
+                            }
+                            item(key = "tab_selector") {
+                                LaborTabSelector(
+                                    selectedTab = selectedTab,
+                                    state = state,
+                                    onSelect = { selectedTab = it },
+                                )
+                            }
+                            laborTabActivities(
+                                selectedTab = selectedTab,
+                                state = state,
+                                ongoingExpanded = ongoingExpanded,
+                                onToggleOngoing = { ongoingExpanded = !ongoingExpanded },
+                                finishedExpanded = finishedExpanded,
+                                onToggleFinished = { finishedExpanded = !finishedExpanded },
+                                availableExpanded = availableExpanded,
+                                onToggleAvailable = { availableExpanded = !availableExpanded },
+                                fullExpanded = fullExpanded,
+                                onToggleFull = { fullExpanded = !fullExpanded },
+                                notStartedExpanded = notStartedExpanded,
+                                onToggleNotStarted = { notStartedExpanded = !notStartedExpanded },
+                                expiredExpanded = expiredExpanded,
+                                onToggleExpired = { expiredExpanded = !expiredExpanded },
+                                submittingActivityId = submittingActivityId,
+                                onActivityClick = { detailSheetActivity = it },
+                                onQuickEnroll = { quickEnrollActivity = it },
+                            )
                         }
                     }
                 }
             }
         }
     }
-}
 
-// ── 我的活动 ──
-private fun LazyListScope.myActivitiesContent(state: LaborClubUiState, onActivityClick: (LaborClubActivity) -> Unit) {
-    val ongoing = state.ongoingActivities
-    val finished = state.finishedActivities
-
-    if (ongoing.isEmpty() && finished.isEmpty()) {
-        item { EmptyScreen("暂无活动记录，去「添加活动」报名吧") }
-        return
-    }
-    if (ongoing.isNotEmpty()) {
-        item {
-            ActivityGroup("待开始", "${ongoing.size} 个活动", Icons.Default.EventAvailable,
-                ribbonToneColors(RibbonTone.TERTIARY).first, ongoing, showSignStatus = true, onActivityClick = onActivityClick)
-        }
-    }
-    if (finished.isNotEmpty()) {
-        item {
-            ActivityGroup("已开始", "${finished.size} 个活动", Icons.Default.History,
-                ribbonToneColors(RibbonTone.NEUTRAL).first, finished, showSignStatus = true, onActivityClick = onActivityClick)
-        }
-    }
-}
-
-// ── 添加活动 ──
-private fun LazyListScope.addActivitiesContent(state: LaborClubUiState, vm: LaborClubViewModel, onActivityClick: (LaborClubActivity) -> Unit) {
-    val available = state.availableActivities
-    val full = state.fullActivities
-    val notStarted = state.notStartedActivities
-    val expired = state.expiredActivities
-
-    if (available.isEmpty() && full.isEmpty() && notStarted.isEmpty() && expired.isEmpty()) {
-        item { EmptyScreen("当前没有可报名的活动") }
-        return
-    }
-    if (available.isNotEmpty()) {
-        item {
-            ActivityGroup("可报名", "${available.size} 个活动", Icons.Default.AddCircleOutline,
-                ribbonToneColors(RibbonTone.PRIMARY).first, available, showApplyButton = true, state = state, vm = vm, onActivityClick = onActivityClick, initiallyExpanded = false)
-        }
-    }
-    if (full.isNotEmpty()) {
-        item {
-            ActivityGroup("已满员", "${full.size} 个活动", Icons.Default.Block,
-                ribbonToneColors(RibbonTone.WARNING).first, full, onActivityClick = onActivityClick, initiallyExpanded = false)
-        }
-    }
-    if (notStarted.isNotEmpty()) {
-        item {
-            ActivityGroup("未开始报名", "${notStarted.size} 个活动", Icons.Default.Schedule,
-                ribbonToneColors(RibbonTone.SECONDARY).first, notStarted, onActivityClick = onActivityClick, initiallyExpanded = false)
-        }
-    }
-    if (expired.isNotEmpty()) {
-        item {
-            ActivityGroup("已过期", "${expired.size} 个活动", Icons.Default.EventBusy,
-                ribbonToneColors(RibbonTone.NEUTRAL).first, expired, onActivityClick = onActivityClick, initiallyExpanded = false)
-        }
-    }
-}
-
-// ── 活动分组 ──
-@Composable
-private fun ActivityGroup(
-    title: String, subtitle: String, icon: ImageVector, accentColor: Color,
-    activities: List<LaborClubActivity>,
-    showSignStatus: Boolean = false, showApplyButton: Boolean = false,
-    state: LaborClubUiState? = null, vm: LaborClubViewModel? = null,
-    onActivityClick: (LaborClubActivity) -> Unit,
-    initiallyExpanded: Boolean = true,
-) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
-    RibbonCard(Modifier.fillMaxWidth().animateContentSize(), variant = RibbonCardVariant.SURFACE_LOW,
-        radius = 28.dp, padding = PaddingValues(0.dp)) {
-        Column {
-            ListItem(
-                headlineContent = { Text(title, fontWeight = FontWeight.Bold) },
-                supportingContent = { Text(subtitle) },
-                leadingContent = {
-                    ShapeBadge(
-                        shape = RibbonShape.PEBBLE_3,
-                        size = 40.dp,
-                        color = accentColor.copy(alpha = 0.15f),
-                        icon = icon,
-                        iconTint = accentColor,
-                    )
-                },
-                trailingContent = {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null,
-                        tint = MaterialTheme.colorScheme.primary)
-                },
-                modifier = Modifier.clickable { expanded = !expanded },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-            if (expanded) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    activities.forEach { activity ->
-                        ActivityCard(activity, showSignStatus, showApplyButton,
-                            isJoined = state?.isActivityJoined(activity.id) == true,
-                            onApply = { vm?.applyActivity(activity.id) },
-                            onClick = { onActivityClick(activity) })
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ── 活动卡片 ──
-@Composable
-private fun ActivityCard(
-    activity: LaborClubActivity,
-    showSignStatus: Boolean, showApplyButton: Boolean,
-    isJoined: Boolean = false,
-    onApply: () -> Unit = {},
-    onClick: () -> Unit,
-) {
-    var showConfirm by remember { mutableStateOf(false) }
-
-    RibbonCard(
-        Modifier.fillMaxWidth(),
-        variant = RibbonCardVariant.SURFACE_LOW,
-        radius = 24.dp,
-        padding = PaddingValues(14.dp),
-        interactive = true,
-        onClick = onClick,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // 标题 + 状态
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(activity.title, style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.width(8.dp))
-                RibbonChip(activityStatusLabel(activity), tone = activityStatusTone(activity))
-            }
-            // 时间
-            InfoRow(Icons.Default.Schedule, formatTimeRange(activity.startTime, activity.endTime))
-            // 俱乐部
-            InfoRow(Icons.Default.Groups, activity.clubName)
-            // 人数
-            InfoRow(Icons.Default.People, "${activity.memberNum}/${activity.peopleNum} 人")
-            // 签到状态
-            if (showSignStatus) {
-                val signList = activity.signList
-                val signTone = when {
-                    activity.isAllSigned -> RibbonTone.SUCCESS
-                    signList != null && signList.isNotEmpty() -> RibbonTone.WARNING
-                    else -> RibbonTone.PRIMARY
-                }
-                val signIcon = when {
-                    activity.isAllSigned -> Icons.Default.CheckCircle
-                    signList != null && signList.isNotEmpty() -> Icons.Default.Pending
-                    else -> Icons.Default.Info
-                }
-                RibbonChip(activity.signInStatus, tone = signTone, icon = signIcon)
-            }
-            // 报名按钮
-            if (showApplyButton && !isJoined) {
-                Spacer(Modifier.height(2.dp))
-                Button(onClick = { showConfirm = true }, modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("报名")
-                }
-            }
-            if (isJoined && showApplyButton) {
-                val extended = LocalExtendedColors.current
-                Surface(color = extended.successContainer, shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp), tint = extended.onSuccessContainer)
-                        Spacer(Modifier.width(4.dp))
-                        Text("已加入", style = MaterialTheme.typography.labelMedium, color = extended.onSuccessContainer, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
+    // 活动详情 + 内置单次报名确认 BottomSheet
+    detailSheetActivity?.let { activity ->
+        ActivityDetailBottomSheet(
+            activity = activity,
+            state = state,
+            vm = vm,
+            isSubmitting = submittingActivityId == activity.id,
+            anySubmitting = submittingActivityId != null,
+            onConfirmEnroll = {
+                triggerSingleFireApply(activity.id)
+                detailSheetActivity = null
+            },
+            onDismiss = { detailSheetActivity = null },
+        )
     }
 
-    if (showConfirm) {
-        AlertDialog(
-            onDismissRequest = { showConfirm = false },
-            title = { Text("确认报名") },
-            text = { Text("确认报名活动「${activity.title}」？") },
-            confirmButton = { TextButton(onClick = { showConfirm = false; onApply() }) { Text("确认") } },
-            dismissButton = { TextButton(onClick = { showConfirm = false }) { Text("取消") } },
+    // 列表快捷报名确认 BottomSheet（单次触发防连点）
+    quickEnrollActivity?.let { activity ->
+        EnrollConfirmBottomSheet(
+            activity = activity,
+            isSubmitting = submittingActivityId != null,
+            onConfirm = {
+                triggerSingleFireApply(activity.id)
+                quickEnrollActivity = null
+            },
+            onDismiss = { quickEnrollActivity = null },
         )
     }
 }
 
-// ── 活动详情 BottomSheet ──
-@OptIn(ExperimentalMaterial3Api::class)
+// ── 分段选择器 ──
+
 @Composable
-private fun ActivityDetailSheet(
-    activity: LaborClubActivity, state: LaborClubUiState, vm: LaborClubViewModel,
-    onDismiss: () -> Unit,
+private fun LaborTabSelector(
+    selectedTab: Int,
+    state: LaborClubUiState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ExpressiveSegmentedSelector(
+        options = listOf(
+            0 to "已报名 (${state.joinedActivities.size})",
+            1 to "可报名 (${state.addActivitiesTotalCount})",
+        ),
+        selected = selectedTab,
+        onSelect = onSelect,
+        modifier = modifier,
+        iconFor = { tab ->
+            if (tab == 0) Icons.Rounded.EventAvailable else Icons.Rounded.AddCircleOutline
+        },
+    )
+}
 
-    LaunchedEffect(activity.id) { vm.loadActivityDetail(activity.id) }
-    DisposableEffect(Unit) { onDispose { vm.clearActivityDetail() } }
+// ── 劳动修课进度 Hero 卡片 ──
 
-    val detail = state.activityDetail
+@Composable
+private fun LaborProgressHeroCard(progress: LaborClubProgressInfo) {
+    val isCompleted = progress.isCompleted
+    val tone = if (isCompleted) ExpressiveTone.SUCCESS else ExpressiveTone.WARNING
+    val (_, onContainer) = expressiveToneColors(tone, filled = false)
+    val (accentColor, _) = expressiveToneColors(tone, filled = true)
+    val fraction = (progress.progress / 100.0).coerceIn(0.0, 1.0).toFloat()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 标题
-            item {
-                Text(activity.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(activity.clubName, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            // 信息卡片
-            item {
-                RibbonCard(variant = RibbonCardVariant.SURFACE_LOW, radius = 28.dp, padding = PaddingValues(16.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DetailRow(Icons.Default.Schedule, "活动时间", formatTimeRange(activity.startTime, activity.endTime))
-                        DetailRow(Icons.Default.People, "报名人数", "${activity.memberNum}/${activity.peopleNum}")
-                        if (detail != null) {
-                            if (detail.teacherNames.isNotEmpty())
-                                DetailRow(Icons.Default.Person, "教师", detail.teacherNames)
-                            if (detail.location.isNotEmpty())
-                                DetailRow(Icons.Default.LocationOn, "上课地点", detail.location)
-                        } else if (activity.chargeUserName.isNotEmpty()) {
-                            DetailRow(Icons.Default.Person, "负责人", activity.chargeUserName)
-                        }
-                        if (state.detailLoading) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                Text("加载详情...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        if (activity.signUpStartTime.isNotEmpty())
-                            DetailRow(Icons.Default.DateRange, "报名时间", formatTimeRange(activity.signUpStartTime, activity.signUpEndTime))
-                    }
-                }
-            }
-            // 签到记录 — prefer detail API signList, fallback to runtime attached
-            val signList = detail?.signList?.takeIf { it.isNotEmpty() } ?: activity.signList
-            if (signList != null && signList.isNotEmpty()) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("签到记录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        val allSigned = signList.all { it.isSign }
-                        RibbonChip(
-                            if (allSigned) "全部完成" else "${signList.count { it.isSign }}/${signList.size}",
-                            tone = if (allSigned) RibbonTone.SUCCESS else RibbonTone.WARNING,
-                            icon = if (allSigned) Icons.Default.CheckCircle else Icons.Default.Pending,
-                        )
-                    }
-                }
-                items(signList) { sign -> SignItemCard(sign) }
-            }
-            // 报名按钮
-            if (!state.isActivityJoined(activity.id) && activity.memberNum < activity.peopleNum) {
-                item {
-                    var showConfirm by remember { mutableStateOf(false) }
-                    Spacer(Modifier.height(4.dp))
-                    Button(onClick = { showConfirm = true }, modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.extraLarge) {
-                        Text("立即报名")
-                    }
-                    if (showConfirm) {
-                        AlertDialog(
-                            onDismissRequest = { showConfirm = false },
-                            title = { Text("确认报名") },
-                            text = { Text("确认报名活动「${activity.title}」？") },
-                            confirmButton = { TextButton(onClick = { showConfirm = false; vm.applyActivity(activity.id); onDismiss() }) { Text("确认") } },
-                            dismissButton = { TextButton(onClick = { showConfirm = false }) { Text("取消") } },
-                        )
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(32.dp)) }
+    HeroCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = tone,
+        filled = false,
+        contentPadding = PaddingValues(22.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ExpressiveShapeBadge(
+                shape = if (isCompleted) ExpressiveShapeKind.SUNNY else ExpressiveShapeKind.COOKIE_9,
+                size = 44.dp,
+                tone = tone,
+                filled = true,
+                icon = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "劳动修课进度",
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = onContainer,
+                modifier = Modifier.weight(1f),
+            )
+            ExpressivePillTag(
+                text = if (isCompleted) "已达标" else "未达标",
+                tone = tone,
+                filled = true,
+                icon = if (isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+            )
         }
+
+        Spacer(Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = "${progress.finishCount}",
+                style = RibbonNumeric.Large,
+                color = onContainer,
+            )
+            Text(
+                text = " / 10",
+                style = MaterialTheme.typography.titleLarge,
+                color = onContainer.copy(alpha = 0.76f),
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "次",
+                style = MaterialTheme.typography.bodyMedium,
+                color = onContainer.copy(alpha = 0.76f),
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "${"%.0f".format(progress.progress)}%",
+                style = RibbonNumeric.Medium,
+                color = onContainer,
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        ExpressiveLinearProgress(
+            progress = { fraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp),
+            color = accentColor,
+            trackColor = onContainer.copy(alpha = 0.18f),
+        )
+
+        if (!isCompleted) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = accentColor,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "还需完成 ${(10 - progress.finishCount).coerceAtLeast(0)} 次活动",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accentColor,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "点击活动可查看报名时间、上课地点与签到记录",
+            style = MaterialTheme.typography.labelSmall,
+            color = onContainer.copy(alpha = 0.74f),
+        )
     }
 }
 
+// ── 已加入俱乐部折叠区块 ──
+
 @Composable
-private fun SignItemCard(sign: SignItem) {
-    val extended = LocalExtendedColors.current
-    val tone = if (sign.isSign) RibbonTone.SUCCESS else RibbonTone.WARNING
-    val color = if (sign.isSign) extended.success else extended.warning
-    RibbonCard(variant = RibbonCardVariant.SURFACE_LOW, radius = 24.dp,
-        padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (sign.isSign) Icons.Default.CheckCircle else Icons.Default.Pending,
-                null, modifier = Modifier.size(20.dp), tint = color,
+private fun ClubsCollapsibleSection(
+    clubs: List<LaborClubInfo>,
+    initiallyExpanded: Boolean,
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.SURFACE_LOW,
+        radius = 28.dp,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ExpressiveShapeBadge(
+                shape = ExpressiveShapeKind.CLOVER_8,
+                size = 40.dp,
+                tone = ExpressiveTone.TERTIARY,
+                icon = Icons.Rounded.Groups,
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(sign.typeName.ifEmpty { "签到" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text("${sign.startTime} - ${sign.endTime}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = "已加入俱乐部",
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                Text(
+                    text = "${clubs.size} 个俱乐部",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            RibbonChip(sign.statusText, tone = tone)
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) "收起" else "展开",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            ExpressiveSegmentedColumn(
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            ) {
+                clubs.forEachIndexed { idx, club ->
+                    ExpressiveSegmentedRow(
+                        index = idx,
+                        count = clubs.size,
+                        title = club.name,
+                        subtitle = club.typeName?.takeIf { it.isNotBlank() },
+                        icon = Icons.Rounded.Groups,
+                        badgeShape = ExpressiveShapeKind.COOKIE_6,
+                        badgeTone = ExpressiveTone.SECONDARY,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        trailingContent = {
+                            ExpressivePillTag(
+                                text = "${club.memberNum} 人",
+                                tone = ExpressiveTone.NEUTRAL,
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
-// ── 通用组件 ──
-@Composable
-private fun InfoRow(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(4.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
+// ── 活动列表分组内容 ──
 
-@Composable
-private fun DetailRow(icon: ImageVector, label: String, value: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(icon, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyMedium)
+private fun LazyListScope.laborTabActivities(
+    selectedTab: Int,
+    state: LaborClubUiState,
+    ongoingExpanded: Boolean,
+    onToggleOngoing: () -> Unit,
+    finishedExpanded: Boolean,
+    onToggleFinished: () -> Unit,
+    availableExpanded: Boolean,
+    onToggleAvailable: () -> Unit,
+    fullExpanded: Boolean,
+    onToggleFull: () -> Unit,
+    notStartedExpanded: Boolean,
+    onToggleNotStarted: () -> Unit,
+    expiredExpanded: Boolean,
+    onToggleExpired: () -> Unit,
+    submittingActivityId: String?,
+    onActivityClick: (LaborClubActivity) -> Unit,
+    onQuickEnroll: (LaborClubActivity) -> Unit,
+) {
+    when (selectedTab) {
+        0 -> {
+            val ongoing = state.ongoingActivities
+            val finished = state.finishedActivities
+            if (ongoing.isEmpty() && finished.isEmpty()) {
+                item(key = "enrolled_empty") {
+                    ExpressiveStateView(
+                        kind = ExpressiveStateKind.EMPTY,
+                        title = "暂无已报名活动",
+                        description = "切换到「可报名」挑选并报名劳动实践活动吧",
+                    )
+                }
+                return
+            }
+            if (ongoing.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "ongoing",
+                    title = "待开始",
+                    activities = ongoing,
+                    expanded = ongoingExpanded,
+                    onToggle = onToggleOngoing,
+                    countTone = ExpressiveTone.TERTIARY,
+                    badgeIcon = Icons.Rounded.EventAvailable,
+                    badgeShape = ExpressiveShapeKind.COOKIE_7,
+                    badgeTone = ExpressiveTone.TERTIARY,
+                    showSignStatus = true,
+                    showApplyAction = false,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
+            if (finished.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "finished",
+                    title = "已开始",
+                    activities = finished,
+                    expanded = finishedExpanded,
+                    onToggle = onToggleFinished,
+                    countTone = ExpressiveTone.NEUTRAL,
+                    badgeIcon = Icons.Rounded.History,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
+                    badgeTone = ExpressiveTone.NEUTRAL,
+                    showSignStatus = true,
+                    showApplyAction = false,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
+        }
+        else -> {
+            val available = state.availableActivities
+            val full = state.fullActivities
+            val notStarted = state.notStartedActivities
+            val expired = state.expiredActivities
+            if (available.isEmpty() && full.isEmpty() && notStarted.isEmpty() && expired.isEmpty()) {
+                item(key = "available_empty") {
+                    ExpressiveStateView(
+                        kind = ExpressiveStateKind.EMPTY,
+                        title = "当前没有可报名的活动",
+                        description = "下拉刷新以获取最新俱乐部活动通知",
+                    )
+                }
+                return
+            }
+            if (available.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "available",
+                    title = "可报名",
+                    activities = available,
+                    expanded = availableExpanded,
+                    onToggle = onToggleAvailable,
+                    countTone = ExpressiveTone.PRIMARY,
+                    badgeIcon = Icons.Rounded.AddCircleOutline,
+                    badgeShape = ExpressiveShapeKind.COOKIE_9,
+                    badgeTone = ExpressiveTone.PRIMARY,
+                    showSignStatus = false,
+                    showApplyAction = true,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
+            if (full.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "full",
+                    title = "已满员",
+                    activities = full,
+                    expanded = fullExpanded,
+                    onToggle = onToggleFull,
+                    countTone = ExpressiveTone.WARNING,
+                    badgeIcon = Icons.Rounded.Block,
+                    badgeShape = ExpressiveShapeKind.COOKIE_6,
+                    badgeTone = ExpressiveTone.WARNING,
+                    showSignStatus = false,
+                    showApplyAction = false,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
+            if (notStarted.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "not_started",
+                    title = "未开始报名",
+                    activities = notStarted,
+                    expanded = notStartedExpanded,
+                    onToggle = onToggleNotStarted,
+                    countTone = ExpressiveTone.SECONDARY,
+                    badgeIcon = Icons.Rounded.Schedule,
+                    badgeShape = ExpressiveShapeKind.CLOVER_4,
+                    badgeTone = ExpressiveTone.SECONDARY,
+                    showSignStatus = false,
+                    showApplyAction = false,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
+            if (expired.isNotEmpty()) {
+                activityGroupItems(
+                    groupKey = "expired",
+                    title = "已过期",
+                    activities = expired,
+                    expanded = expiredExpanded,
+                    onToggle = onToggleExpired,
+                    countTone = ExpressiveTone.NEUTRAL,
+                    badgeIcon = Icons.Rounded.EventBusy,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
+                    badgeTone = ExpressiveTone.NEUTRAL,
+                    showSignStatus = false,
+                    showApplyAction = false,
+                    state = state,
+                    submittingActivityId = submittingActivityId,
+                    onActivityClick = onActivityClick,
+                    onQuickEnroll = onQuickEnroll,
+                )
+            }
         }
     }
 }
 
-private fun activityStatusTone(activity: LaborClubActivity): RibbonTone {
-    val now = java.time.LocalDateTime.now()
+private fun LazyListScope.activityGroupItems(
+    groupKey: String,
+    title: String,
+    activities: List<LaborClubActivity>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    countTone: ExpressiveTone,
+    badgeIcon: ImageVector,
+    badgeShape: ExpressiveShapeKind,
+    badgeTone: ExpressiveTone,
+    showSignStatus: Boolean,
+    showApplyAction: Boolean,
+    state: LaborClubUiState,
+    submittingActivityId: String?,
+    onActivityClick: (LaborClubActivity) -> Unit,
+    onQuickEnroll: (LaborClubActivity) -> Unit,
+) {
+    item(key = "header_$groupKey") {
+        ExpressiveSectionHeader(
+            title = title,
+            count = activities.size,
+            countTone = countTone,
+            prominent = true,
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onToggle),
+            trailing = {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "收起" else "展开",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+        )
+    }
+    if (expanded) {
+        expressiveSegmentedItems(
+            items = activities,
+            key = { idx, item -> "${groupKey}_${item.id}_$idx" },
+        ) { index, count, activity ->
+            val isJoined = state.isActivityJoined(activity.id)
+            val isThisSubmitting = submittingActivityId == activity.id
+            val timeRange = remember(activity.startTime, activity.endTime) {
+                formatTimeRange(activity.startTime, activity.endTime)
+            }
+            val subtitle = buildString {
+                append(activity.clubName)
+                append(" · ")
+                append("${activity.memberNum}/${activity.peopleNum} 人")
+                if (showSignStatus) {
+                    append("\n")
+                    append(activity.signInStatus)
+                }
+            }
+
+            ExpressiveSegmentedRow(
+                index = index,
+                count = count,
+                title = activity.title,
+                overline = timeRange,
+                subtitle = subtitle,
+                icon = badgeIcon,
+                badgeShape = badgeShape,
+                badgeTone = badgeTone,
+                dimmed = groupKey == "expired",
+                trailingContent = {
+                    when {
+                        showApplyAction && !isJoined -> {
+                            FilledTonalButton(
+                                onClick = { onQuickEnroll(activity) },
+                                enabled = submittingActivityId == null,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                if (isThisSubmitting) {
+                                    ExpressiveLoadingIndicator(modifier = Modifier.size(16.dp))
+                                } else {
+                                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("报名", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                        showApplyAction && isJoined -> {
+                            ExpressivePillTag(
+                                text = "已报名",
+                                tone = ExpressiveTone.SUCCESS,
+                                filled = true,
+                                icon = Icons.Rounded.CheckCircle,
+                            )
+                        }
+                        showSignStatus -> {
+                            val signList = activity.signList
+                            val signTone = when {
+                                activity.isAllSigned -> ExpressiveTone.SUCCESS
+                                signList != null && signList.isNotEmpty() -> ExpressiveTone.WARNING
+                                else -> activityStatusTone(activity)
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                ExpressivePillTag(
+                                    text = activityStatusLabel(activity),
+                                    tone = activityStatusTone(activity),
+                                )
+                                if (signList != null && signList.isNotEmpty()) {
+                                    val signedCount = signList.count { it.isSign }
+                                    ExpressivePillTag(
+                                        text = if (activity.isAllSigned) "已签到" else "签到 $signedCount/${signList.size}",
+                                        tone = signTone,
+                                        icon = if (activity.isAllSigned) Icons.Rounded.CheckCircle else Icons.Rounded.Pending,
+                                    )
+                                }
+                            }
+                        }
+                        else -> {
+                            ExpressivePillTag(
+                                text = activityStatusLabel(activity),
+                                tone = activityStatusTone(activity),
+                            )
+                        }
+                    }
+                },
+                chevron = !showApplyAction,
+                onClick = { onActivityClick(activity) },
+            )
+        }
+    }
+}
+
+// ── 活动详情 + 报名确认 BottomSheet ──
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActivityDetailBottomSheet(
+    activity: LaborClubActivity,
+    state: LaborClubUiState,
+    vm: LaborClubViewModel,
+    isSubmitting: Boolean,
+    anySubmitting: Boolean,
+    onConfirmEnroll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirmStep by remember(activity.id) { mutableStateOf(false) }
+
+    LaunchedEffect(activity.id) { vm.loadActivityDetail(activity.id) }
+    DisposableEffect(activity.id) { onDispose { vm.clearActivityDetail() } }
+
+    val detail = state.activityDetail
+    val isJoined = state.isActivityJoined(activity.id)
+    val canEnroll = !isJoined && activity.memberNum < activity.peopleNum
+
+    ExpressiveBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // 头部
+            Row(verticalAlignment = Alignment.Top) {
+                ExpressiveShapeBadge(
+                    shape = ExpressiveShapeKind.COOKIE_9,
+                    size = 48.dp,
+                    tone = activityStatusTone(activity),
+                    filled = true,
+                    icon = Icons.Rounded.Groups,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = activity.title,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = activity.clubName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        ExpressivePillTag(
+                            text = activityStatusLabel(activity),
+                            tone = activityStatusTone(activity),
+                        )
+                    }
+                }
+            }
+
+            // 活动基础信息分段卡片
+            val infoRows = buildList {
+                add(Triple("活动时间", formatTimeRange(activity.startTime, activity.endTime), Icons.Rounded.Schedule))
+                add(Triple("报名人数", "${activity.memberNum} / ${activity.peopleNum} 人", Icons.Rounded.People))
+                if (detail != null) {
+                    if (detail.teacherNames.isNotEmpty()) {
+                        add(Triple("指导教师", detail.teacherNames, Icons.Rounded.Person))
+                    }
+                    if (detail.location.isNotEmpty()) {
+                        add(Triple("上课地点", detail.location, Icons.Rounded.LocationOn))
+                    }
+                } else if (activity.chargeUserName.isNotEmpty()) {
+                    add(Triple("负责人", activity.chargeUserName, Icons.Rounded.Person))
+                }
+                if (activity.signUpStartTime.isNotEmpty()) {
+                    add(Triple("报名时间", formatTimeRange(activity.signUpStartTime, activity.signUpEndTime), Icons.Rounded.DateRange))
+                }
+            }
+
+            ExpressiveSegmentedColumn {
+                infoRows.forEachIndexed { idx, (label, value, icon) ->
+                    ExpressiveSegmentedRow(
+                        index = idx,
+                        count = infoRows.size,
+                        title = value,
+                        overline = label,
+                        icon = icon,
+                        badgeShape = ExpressiveShapeKind.SQUARE,
+                        badgeTone = ExpressiveTone.SURFACE_HIGH,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    )
+                }
+            }
+
+            if (state.detailLoading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    ExpressiveLoadingIndicator(modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "正在加载教室与教师详情...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // 签到记录 — 优先使用 detail API 的 signList，回退到运行时附加 signList
+            val signList = detail?.signList?.takeIf { it.isNotEmpty() } ?: activity.signList
+            if (!signList.isNullOrEmpty()) {
+                val allSigned = signList.all { it.isSign }
+                ExpressiveSegmentedColumn(
+                    header = {
+                        ExpressiveSectionHeader(
+                            title = "签到记录",
+                            countText = if (allSigned) "完成" else "${signList.count { it.isSign }}/${signList.size}",
+                            countTone = if (allSigned) ExpressiveTone.SUCCESS else ExpressiveTone.WARNING,
+                        )
+                    },
+                ) {
+                    signList.forEachIndexed { idx, sign ->
+                        SignItemSegmentedRow(
+                            index = idx,
+                            count = signList.size,
+                            sign = sign,
+                        )
+                    }
+                }
+            }
+
+            // 报名操作区（两步确认，防止误触与重复提交）
+            if (canEnroll) {
+                if (confirmStep) {
+                    ExpressiveCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        tone = ExpressiveTone.PRIMARY,
+                        radius = 24.dp,
+                        contentPadding = PaddingValues(16.dp),
+                    ) {
+                        Text(
+                            text = "确认报名此活动？",
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "将立即向劳动俱乐部提交「${activity.title}」的报名申请。",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TextButton(
+                                onClick = { confirmStep = false },
+                                enabled = !anySubmitting,
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("再想想")
+                            }
+                            Button(
+                                onClick = onConfirmEnroll,
+                                enabled = !anySubmitting,
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1.4f),
+                            ) {
+                                if (isSubmitting) {
+                                    ExpressiveLoadingIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                } else {
+                                    Text("确认报名", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = { confirmStep = true },
+                        enabled = !anySubmitting,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                    ) {
+                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("立即报名", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else if (isJoined) {
+                ExpressivePillTag(
+                    text = "你已报名该活动",
+                    tone = ExpressiveTone.SUCCESS,
+                    filled = false,
+                    icon = Icons.Rounded.CheckCircle,
+                )
+            }
+        }
+    }
+}
+
+// ── 快捷报名确认 BottomSheet ──
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EnrollConfirmBottomSheet(
+    activity: LaborClubActivity,
+    isSubmitting: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ExpressiveBottomSheet(onDismissRequest = { if (!isSubmitting) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExpressiveShapeBadge(
+                    shape = ExpressiveShapeKind.COOKIE_9,
+                    size = 48.dp,
+                    tone = ExpressiveTone.PRIMARY,
+                    filled = true,
+                    icon = Icons.Rounded.AddCircleOutline,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "确认报名活动",
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                    Text(
+                        text = activity.clubName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            ExpressiveSegmentedColumn {
+                ExpressiveSegmentedRow(
+                    index = 0,
+                    count = 2,
+                    title = activity.title,
+                    overline = "活动名称",
+                    icon = Icons.Rounded.EventAvailable,
+                    badgeShape = ExpressiveShapeKind.SQUARE,
+                    badgeTone = ExpressiveTone.SECONDARY,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                )
+                ExpressiveSegmentedRow(
+                    index = 1,
+                    count = 2,
+                    title = formatTimeRange(activity.startTime, activity.endTime),
+                    overline = "活动时间 · 当前 ${activity.memberNum}/${activity.peopleNum} 人",
+                    icon = Icons.Rounded.Schedule,
+                    badgeShape = ExpressiveShapeKind.COOKIE_6,
+                    badgeTone = ExpressiveTone.TERTIARY,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !isSubmitting,
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = onConfirm,
+                    enabled = !isSubmitting,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(48.dp),
+                ) {
+                    if (isSubmitting) {
+                        ExpressiveLoadingIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text("确认报名", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignItemSegmentedRow(
+    index: Int,
+    count: Int,
+    sign: SignItem,
+) {
+    val tone = if (sign.isSign) ExpressiveTone.SUCCESS else ExpressiveTone.WARNING
+    ExpressiveSegmentedRow(
+        index = index,
+        count = count,
+        title = sign.typeName.ifEmpty { "活动签到" },
+        subtitle = "${sign.startTime} - ${sign.endTime}",
+        icon = if (sign.isSign) Icons.Rounded.CheckCircle else Icons.Rounded.Pending,
+        badgeShape = ExpressiveShapeKind.CIRCLE,
+        badgeTone = tone,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        trailingContent = {
+            ExpressivePillTag(
+                text = sign.statusText,
+                tone = tone,
+                filled = sign.isSign,
+            )
+        },
+    )
+}
+
+private fun activityStatusTone(activity: LaborClubActivity): ExpressiveTone {
+    val now = LocalDateTime.now()
     return try {
-        val start = java.time.LocalDateTime.parse(activity.startTime.replace(" ", "T"))
-        val end = java.time.LocalDateTime.parse(activity.endTime.replace(" ", "T"))
+        val start = LocalDateTime.parse(activity.startTime.replace(" ", "T"))
+        val end = LocalDateTime.parse(activity.endTime.replace(" ", "T"))
         when {
-            now.isBefore(start) -> RibbonTone.TERTIARY  // 待开始
-            now.isAfter(end) -> RibbonTone.NEUTRAL      // 已结束
-            else -> RibbonTone.SUCCESS                  // 进行中
+            now.isBefore(start) -> ExpressiveTone.TERTIARY
+            now.isAfter(end) -> ExpressiveTone.NEUTRAL
+            else -> ExpressiveTone.SUCCESS
         }
-    } catch (_: Exception) { RibbonTone.NEUTRAL }
+    } catch (_: Exception) {
+        ExpressiveTone.NEUTRAL
+    }
 }
 
 private fun activityStatusLabel(activity: LaborClubActivity): String {
-    val now = java.time.LocalDateTime.now()
+    val now = LocalDateTime.now()
     return try {
-        val start = java.time.LocalDateTime.parse(activity.startTime.replace(" ", "T"))
-        val end = java.time.LocalDateTime.parse(activity.endTime.replace(" ", "T"))
+        val start = LocalDateTime.parse(activity.startTime.replace(" ", "T"))
+        val end = LocalDateTime.parse(activity.endTime.replace(" ", "T"))
         when {
             now.isBefore(start) -> "待开始"
             now.isAfter(end) -> "已结束"
             else -> "进行中"
         }
-    } catch (_: Exception) { activity.stateName.ifEmpty { "未知" } }
+    } catch (_: Exception) {
+        activity.stateName.ifEmpty { "未知" }
+    }
 }
 
 private fun formatTimeRange(start: String, end: String): String {
+    val formatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
     fun fmt(s: String): String = try {
-        val dt = java.time.LocalDateTime.parse(s.replace(" ", "T"))
-        java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm").format(dt)
-    } catch (_: Exception) { s }
+        formatter.format(LocalDateTime.parse(s.replace(" ", "T")))
+    } catch (_: Exception) {
+        s
+    }
     return "${fmt(start)} ~ ${fmt(end)}"
 }
-
-// 需要 import for LazyListScope
-private typealias LazyListScope = androidx.compose.foundation.lazy.LazyListScope

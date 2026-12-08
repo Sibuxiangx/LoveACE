@@ -1,5 +1,4 @@
 import Foundation
-import CoreFoundation
 import os
 
 private let logger = Logger(subsystem: "tech.loveace.loveaceios", category: "PortalService")
@@ -9,10 +8,19 @@ private let logger = Logger(subsystem: "tech.loveace.loveaceios", category: "Por
 /// 请求体与日期筛选字段见 docs/research/aufe-portal-*.md；字段按列标题查找，不按下标。
 actor PortalService {
     /// 门户 API 基址。CAS 回跳后服务器把 all-aufe-edu-cn.vpn2… 301 到 -s 主机，会话 cookie 落在 -s 上（见 netlog A216E7A5），与 YKT 的 -s 约定一致。
-    static let baseURL = "http://all-aufe-edu-cn-s.vpn2.aufe.edu.cn:8118"
+    nonisolated static let baseURL = "http://all-aufe-edu-cn-s.vpn2.aufe.edu.cn:8118"
     /// 门户 API 地址：补上 sf_request_type（VPN 网页代理对 XHR/fetch 的标记；浏览器的门户 API 请求都带）
-    static func apiURL(_ path: String) -> String {
+    nonisolated static func apiURL(_ path: String) -> String {
         "\(baseURL)\(path)?sf_request_type=fetch"
+    }
+
+    /// 带业务 query 的门户 API 地址：深信服 EasyConnect 网关要求 `sf_request_type=fetch` 必须位于最后一个 query 参数，
+    /// 放在首位或中间会被网关直接返回 404（空 body）。
+    nonisolated static func apiURL(_ path: String, query: [(String, String)]) -> String {
+        let filtered = query.filter { $0.0 != "sf_request_type" }
+        var pairs = filtered.map { "\($0.0.urlEncoded)=\($0.1.urlEncoded)" }
+        pairs.append("sf_request_type=fetch")
+        return "\(baseURL)\(path)?\(pairs.joined(separator: "&"))"
     }
     /// 门户 CAS 入口：与 JWC（jwcxk2）、AAC 相同，从 UAAP CAS 登录开始，service 为门户 cas-entrance 的非 VPN 地址；
     /// 回跳地址再经 vpnURL 映射到 VPN 域名。
@@ -115,210 +123,6 @@ actor PortalService {
         return ConsumptionPage(records: records, total: result.total)
     }
 
-            struct OneStopForm: Sendable {
-        let name: String
-        let responseData: Data
-    }
-
-    enum OneStopSubmissionResult: Sendable {
-        case submitted(requestID: String)
-        case rejected(message: String)
-        case unconfirmed
-    }
-
-    func loadOneStopForm() async throws -> OneStopForm {
-        do {
-            _ = try await ensureSession()
-            guard let client = await connection.simpleClient else {
-                throw ServiceError.sessionExpired
-            }
-
-            let (data, response) = try await client.post(
-                Self.apiURL("/api/workflow/reqform/loadForm"),
-                formData: ["iscreate": "1", "workflowid": "4025"],
-                headers: await apiHeaders()
-            )
-
-            if response.statusCode == 401 {
-                throw ServiceError.sessionExpired
-            }
-            guard response.statusCode == 200 else {
-                throw ServiceError.parseError("加载问题上报表单失败（HTTP \(response.statusCode)）")
-            }
-
-            let json = try Self.parseObject(data)
-            guard let params = json["params"] as? [String: Any],
-                  let name = params["workflowname"] as? String else {
-                throw ServiceError.parseError("门户响应缺少流程名称")
-            }
-            guard let submitParams = json["submitParams"] as? [String: Any],
-                  !submitParams.isEmpty else {
-                throw ServiceError.parseError("门户响应缺少提交参数，请重新打开表单")
-            }
-
-            return OneStopForm(name: name, responseData: data)
-        } catch ServiceError.sessionExpired {
-            hrmResourceID = nil
-            throw ServiceError.sessionExpired
-        }
-    }
-
-    func submitOneStopReport(
-        form: OneStopForm, contact: String, title: String, description: String
-    ) async throws -> OneStopSubmissionResult {
-        let formJSON = try Self.parseObject(form.responseData)
-        guard let common = formJSON["params"] as? [String: Any],
-              let submit = formJSON["submitParams"] as? [String: Any],
-              let initial = formJSON["maindata"] as? [String: [String: Any]],
-              jsonText(common["requestid"]) == "-1",
-              jsonInt(common["openDataVerify"]) == 0,
-              jsonInt(common["selectNextFlow"]) == 0,
-              jsonInt(common["needconfirm"]) == 0,
-              jsonInt(common["isFree"]) == 0,
-              jsonInt(formJSON["detailNum"]) == 0 else {
-            throw ServiceError.parseError("当前上报流程需要在学校网页中完成")
-        }
-
-        let input = [
-            "field12978": contact.trimmingCharacters(in: .whitespacesAndNewlines),
-            "field12974": title.trimmingCharacters(in: .whitespacesAndNewlines),
-            "field12976": description.trimmingCharacters(in: .whitespacesAndNewlines)
-        ]
-        guard input.values.allSatisfy({ !$0.isEmpty }) else {
-            throw ServiceError.parseError("请填写联系方式、问题标题和问题描述")
-        }
-
-        var linkageBody = [
-            "triSource": "2", "showAI": "1", "linkageid": "114544,114545",
-            "triFieldid_114544": "12967", "triFieldid_114545": "12966",
-            "rowIndexStr_114544": "-1", "rowIndexStr_114545": "-1",
-            "triTableMark_114544": "main", "triTableMark_114545": "main"
-        ]
-        for key in ["requestid", "workflowid", "nodeid", "formid", "isbill", "linkageUUID",
-                    "wfTestStr", "f_weaver_belongto_userid", "f_weaver_belongto_usertype"] {
-            linkageBody[key] = Self.oneStopParameter(common[key])
-        }
-        guard let date = jsonText(initial["field12967"]?["value"]),
-              let creator = jsonText(initial["field12966"]?["value"]),
-              jsonText(common["linkageUUID"]) != nil else {
-            throw ServiceError.parseError("学校表单缺少联动信息，请重新打开页面")
-        }
-        linkageBody["field12967"] = date
-        linkageBody["field12966"] = creator
-
-        guard let client = await connection.simpleClient else {
-            throw ServiceError.sessionExpired
-        }
-        let headers = await apiHeaders()
-        let (linkageData, linkageResponse) = try await client.post(
-            Self.apiURL("/api/workflow/linkage/reqDataInputResult"),
-            formData: linkageBody,
-            headers: headers
-        )
-        if linkageResponse.statusCode == 401 {
-            hrmResourceID = nil
-            throw ServiceError.sessionExpired
-        }
-        guard linkageResponse.statusCode == 200 else {
-            throw ServiceError.parseError("读取学校表单联动信息失败，反馈尚未提交")
-        }
-
-        let linkage = try Self.parseObject(linkageData)
-        let firstAssignment = linkage["assignInfo_114544"] as? [String: Any]
-        let secondAssignment = linkage["assignInfo_114545"] as? [String: Any]
-        guard let firstChanges = firstAssignment?["changeValue"] as? [String: [String: Any]],
-              let secondChanges = secondAssignment?["changeValue"] as? [String: [String: Any]],
-              jsonText(firstChanges["field306578"]?["value"]) != nil,
-              jsonText(secondChanges["field12968"]?["value"]) != nil else {
-            throw ServiceError.parseError("学校未返回学工号或值班人员，反馈尚未提交")
-        }
-        let fields = initial.merging(firstChanges) { _, new in new }
-            .merging(secondChanges) { _, new in new }
-        let body = Self.makeOneStopSubmissionBody(
-            common: common, submit: submit, fields: fields, input: input
-        )
-
-        do {
-            let (data, response) = try await client.post(
-                Self.apiURL("/api/workflow/reqform/requestOperation"),
-                formData: body,
-                headers: headers
-            )
-            guard response.statusCode == 200 else { return .unconfirmed }
-            return Self.oneStopSubmissionResult(data)
-        } catch {
-            return .unconfirmed
-        }
-    }
-
-    private static func makeOneStopSubmissionBody(
-        common: [String: Any], submit: [String: Any],
-        fields: [String: [String: Any]], input: [String: String]
-    ) -> [String: String] {
-        let systemNames = ["field-1": "requestname", "field-2": "requestlevel",
-                           "field-3": "messageType", "field-5": "chatsType"]
-        var values = fields.compactMapValues { oneStopParameter($0["value"]) }
-        values.merge(input) { _, new in new }
-
-        var body = submit.compactMapValues { oneStopParameter($0) }
-        for (field, value) in values {
-            body[systemNames[field] ?? field] = value
-        }
-        for key in ["signatureAttributesStr", "signatureSecretKey", "wfTestStr",
-                    "f_weaver_belongto_userid", "f_weaver_belongto_usertype",
-                    "selectNextFlow", "openDataVerify"] where common[key] != nil {
-            body[key] = oneStopParameter(common[key])
-        }
-        body["actiontype"] = "requestOperation"
-        body["src"] = "submit"
-        body["needwfback"] = "1"
-        body["remark"] = body["remark"] ?? ""
-        body["remarkquote"] = body["remark"]
-                let editedFields = ["field12978", "field12974", "field12976"].filter { key in
-            guard let newValue = input[key] else { return false }
-            return newValue != (oneStopParameter(fields[key]?["value"]) ?? "")
-        }
-        body["existChangeRange"] = editedFields.joined(separator: ",")
-        body["verifyRequiredRange"] = "field-9999,field12978,field12974,field12976,"
-        body["field-10"] = ""
-        body["field306578groupnum"] = "0"
-        body["field12975groupnum"] = "0"
-        body["mainFieldUnEmptyCount"] = String(values.filter { key, value in
-            (Int(key.dropFirst(5)) ?? 0) > 0 && !value.isEmpty
-        }.count)
-        body["detailFieldUnEmptyCount"] = "0"
-        return body
-    }
-
-    private static func oneStopParameter(_ value: Any?) -> String? {
-        if let text = value as? String { return text }
-        if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
-                return number.boolValue ? "true" : "false"
-            }
-            return number.stringValue
-        }
-        return nil
-    }
-
-    private static func oneStopSubmissionResult(_ data: Data) -> OneStopSubmissionResult {
-        guard let json = try? parseObject(data),
-              let result = json["data"] as? [String: Any] else {
-            return .unconfirmed
-        }
-        if result["type"] as? String == "SUCCESS",
-           let info = result["resultInfo"] as? [String: Any],
-           let id = jsonInt(info["requestid"]), id > 0 {
-            return .submitted(requestID: String(id))
-        }
-        if result["type"] as? String == "FAILD" {
-            let info = result["messageInfo"] as? [String: Any]
-            let message = jsonText(info?["title"]) ?? jsonText(json["errorInfo"])
-            return .rejected(message: message ?? "学校未受理这条反馈，请检查内容")
-        }
-        return .unconfirmed
-    }
-
     func borrowing() async throws -> (current: [BorrowRecord], history: [BorrowRecord]) {
         let currentTable = try await fetchTable(Cube.borrowCurrent)
         let historyTable = try await fetchTable(Cube.borrowHistory)
@@ -345,14 +149,31 @@ actor PortalService {
 
     /// 与 AAC、劳动俱乐部一致：VPN 网关通过 sdp-app-session 识别会话；门户自己的 JSESSIONID 仍走 cookie 存储。
     /// 日志里 3 次成功的 hpdata 都带着它，去掉它后两次都失败，所以保留。
-    private func apiHeaders() async -> [String: String] {
-        var headers = ["X-Requested-With": "XMLHttpRequest", "Referer": "\(Self.baseURL)/spa/portal/static/index.html"]
+    func apiHeaders(
+        refererPath: String = "/spa/portal/static/index.html",
+        includeXRequestedWith: Bool = true
+    ) async -> [String: String] {
+        var headers: [String: String] = ["Referer": "\(Self.baseURL)\(refererPath)"]
+        if includeXRequestedWith {
+            headers["X-Requested-With"] = "XMLHttpRequest"
+        }
         if let twf = await connection.twfId { headers["sdp-app-session"] = twf }
         return headers
     }
 
+    func portalSimpleClient() async throws -> HTTPClient {
+        guard let client = await connection.simpleClient else {
+            throw ServiceError.sessionExpired
+        }
+        return client
+    }
+
+    func clearCachedSession() {
+        hrmResourceID = nil
+    }
+
     /// 门户会话只建立一次：并发的功能页面共享同一次 SSO，失败结果不会被每个页面各自重试。
-    private func ensureSession() async throws -> String {
+    func ensureSession() async throws -> String {
         if let hrmResourceID { return hrmResourceID }
         if let interceptedUntil, Date() < interceptedUntil {
             throw ServiceError.parseError("学校 VPN 暂时拦截了门户请求，请彻底退出 App 后重新打开再试")
@@ -552,7 +373,7 @@ actor PortalService {
     }
 
     /// 解析 JSON 对象。解析失败且内容像 HTML（VPN 登录页）时视为会话失效。
-    private static func parseObject(_ data: Data) throws -> [String: Any] {
+    nonisolated static func parseObject(_ data: Data) throws -> [String: Any] {
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             return json
         }

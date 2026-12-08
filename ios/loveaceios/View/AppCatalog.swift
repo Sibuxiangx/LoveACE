@@ -37,7 +37,7 @@ enum AppCatalog {
             FeatureItem(title: "门卡", icon: "key.fill", tint: .teal, tag: "doorcard"),
             FeatureItem(title: "门禁查询", icon: "door.left.hand.closed", tint: .orange, tag: "accessRecords"),
             FeatureItem(title: "我的借阅", icon: "books.vertical.fill", tint: .brown, tag: "borrowing"),
-            FeatureItem(title: "一站式服务", icon: "square.and.pencil", tint: .indigo, tag: "oneStop"),
+            FeatureItem(title: "一站式服务", icon: "bubble.left.and.text.bubble.right.fill", tint: .blue, tag: "oneStop"),
         ]),
         FeatureSection(title: "素质拓展", systemImage: "star.circle.fill", items: [
             FeatureItem(title: "竞赛信息", icon: "trophy.fill", tint: .orange, tag: "competition"),
@@ -65,7 +65,7 @@ enum AppCatalog {
         case "freeClassroom": FreeClassroomView()
         case "accessRecords": AccessRecordsView()
         case "borrowing": BorrowingView()
-        case "oneStop": OneStopReportView()
+        case "oneStop": OneStopView()
         default: EmptyView()
         }
     }

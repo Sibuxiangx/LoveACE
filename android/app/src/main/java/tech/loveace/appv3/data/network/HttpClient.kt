@@ -38,7 +38,7 @@ class HttpClient(
                 builder.header("User-Agent", USER_AGENT)
             }
             val request = builder.build()
-            Log.d(TAG, "🌐 ${request.method} ${request.url}")
+            Log.d(TAG, "🌐 ${request.method} ${safeLogUrl(request.url)}")
             chain.proceed(request)
         }
         .build()
@@ -68,6 +68,32 @@ class HttpClient(
         val fullUrl = resolveUrl(url)
         val body = rawBody.toRequestBody(contentType.toMediaType())
         val builder = Request.Builder().url(fullUrl).post(body)
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        return execute(builder.build())
+    }
+
+    fun postMultipart(
+        url: String,
+        fields: Map<String, String> = emptyMap(),
+        filePartName: String,
+        fileName: String,
+        fileBytes: ByteArray,
+        fileMimeType: String,
+        headers: Map<String, String> = emptyMap(),
+    ): Response {
+        val fullUrl = resolveUrl(url)
+        val multipart = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .apply {
+                fields.forEach { (k, v) -> addFormDataPart(k, v) }
+                addFormDataPart(
+                    filePartName,
+                    fileName,
+                    fileBytes.toRequestBody(fileMimeType.toMediaType()),
+                )
+            }
+            .build()
+        val builder = Request.Builder().url(fullUrl).post(multipart)
         headers.forEach { (k, v) -> builder.header(k, v) }
         return execute(builder.build())
     }
@@ -114,14 +140,14 @@ class HttpClient(
                 )
             )
         }
-        Log.d(TAG, "✅ ${response.code} ${request.url}")
+        Log.d(TAG, "✅ ${response.code} ${safeLogUrl(request.url)}")
 
         // 嗅探：用 peekBody 检查是否被重定向到 VPN 登录页
         // peekBody 不消耗 body，后续 .string() 仍可正常读取
         try {
             val peek = response.peekBody(512).string()
             if (isVpnLoginPage(peek, response.request.url.toString())) {
-                Log.w(TAG, "⚠️ Session expired detected for ${request.url}")
+                Log.w(TAG, "⚠️ Session expired detected for ${safeLogUrl(request.url)}")
                 onSessionExpired?.invoke()
             }
         } catch (_: Exception) { /* peek 失败不影响正常流程 */ }
@@ -164,6 +190,22 @@ class HttpClient(
     private fun resolveUrl(url: String): String {
         return if (url.startsWith("http://") || url.startsWith("https://")) url
         else "${baseUrl.trimEnd('/')}/${url.trimStart('/')}"
+    }
+
+    /** 敏感门户/流程/文档路径在日志中剥离 query，避免泄露 userid、billid 或下载 token */
+    private fun safeLogUrl(url: HttpUrl): String {
+        val path = url.encodedPath
+        return if (
+            path.startsWith("/api/workflow/") ||
+            path.startsWith("/api/doc/") ||
+            path.startsWith("/api/cube/") ||
+            path.startsWith("/api/ec/dev/table/") ||
+            path.startsWith("/weaver/")
+        ) {
+            "${url.scheme}://${url.host}:${url.port}$path"
+        } else {
+            url.toString()
+        }
     }
 
     fun copyCookiesFrom(other: HttpClient) {
