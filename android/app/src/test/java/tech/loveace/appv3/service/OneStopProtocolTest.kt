@@ -11,6 +11,7 @@ import tech.loveace.appv3.data.model.OneStopQuestionStatus
 import tech.loveace.appv3.data.model.OneStopSummaryFilter
 import tech.loveace.appv3.data.model.OneStopTimeFilter
 import tech.loveace.appv3.data.service.OneStopProtocol
+import tech.loveace.appv3.data.service.PortalService
 
 class OneStopProtocolTest {
 
@@ -312,5 +313,25 @@ class OneStopProtocolTest {
             "<p>撤回&amp;修改</p><p>第二行&lt;1&gt;</p>",
             OneStopProtocol.buildWithdrawHtmlRemark("撤回&修改\n第二行<1>"),
         )
+    }
+
+    @Test
+    fun portalApiUrlAlwaysAppendsSfRequestTypeFetchLastWithoutDuplicates() {
+        val noQuery = PortalService.buildApiUrl("/api/workflow/reqform/loadForm")
+        assertTrue(noQuery.endsWith("/api/workflow/reqform/loadForm?sf_request_type=fetch"))
+
+        val uploadUrl = PortalService.buildApiUrl(
+            "/api/doc/upload/uploadFile2Doc",
+            linkedMapOf(
+                "category" to ",,3041",
+                "workflowid" to "113530",
+                "sf_request_type" to "fetch",
+                "listType" to "list",
+            ),
+        )
+        assertTrue(uploadUrl.endsWith("&sf_request_type=fetch"))
+        assertEquals(1, Regex("sf_request_type=").findAll(uploadUrl).count())
+        assertTrue(uploadUrl.indexOf("category=") < uploadUrl.indexOf("sf_request_type=fetch"))
+        assertTrue(uploadUrl.indexOf("listType=list") < uploadUrl.indexOf("sf_request_type=fetch"))
     }
 }

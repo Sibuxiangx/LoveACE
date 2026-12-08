@@ -320,18 +320,9 @@ class PortalService(private val connection: AUFEConnection) {
         hrmResourceID = null
     }
 
-    internal fun apiURL(path: String): String = "$BASE_URL$path?sf_request_type=fetch"
+    internal fun apiURL(path: String): String = buildApiUrl(path, emptyMap())
 
-    internal fun apiURL(path: String, query: Map<String, String>): String {
-        val builder = HttpUrl.Builder()
-            .scheme("http")
-            .host(VPN_HOST)
-            .port(VPN_PORT)
-            .encodedPath(path)
-            .addQueryParameter("sf_request_type", "fetch")
-        query.forEach { (k, v) -> builder.addQueryParameter(k, v) }
-        return builder.build().toString()
-    }
+    internal fun apiURL(path: String, query: Map<String, String>): String = buildApiUrl(path, query)
 
     internal fun apiHeaders(
         refererPath: String = "/spa/portal/static/index.html",
@@ -392,6 +383,26 @@ class PortalService(private val connection: AUFEConnection) {
     companion object {
         const val ACCESS_PAGE_SIZE = 10
         const val CONSUMPTION_PAGE_SIZE = 100
+
+        /**
+         * 构造门户 VPN API URL。
+         * 深信服 EasyConnect 网关要求 `sf_request_type=fetch` 严格位于 query 末尾且仅出现一次，
+         * 否则网关会直接本地返回空 404，请求不会转发至学校 e-cology。
+         */
+        internal fun buildApiUrl(path: String, query: Map<String, String> = emptyMap()): String {
+            val builder = HttpUrl.Builder()
+                .scheme("http")
+                .host(VPN_HOST)
+                .port(VPN_PORT)
+                .encodedPath(path)
+            query.forEach { (k, v) ->
+                if (k != "sf_request_type") {
+                    builder.addQueryParameter(k, v)
+                }
+            }
+            builder.addQueryParameter("sf_request_type", "fetch")
+            return builder.build().toString()
+        }
 
         private const val TAG = "PortalService"
         private const val VPN_HOST = "all-aufe-edu-cn-s.vpn2.aufe.edu.cn"
