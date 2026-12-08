@@ -8,10 +8,19 @@ private let logger = Logger(subsystem: "tech.loveace.loveaceios", category: "Por
 /// 请求体与日期筛选字段见 docs/research/aufe-portal-*.md；字段按列标题查找，不按下标。
 actor PortalService {
     /// 门户 API 基址。CAS 回跳后服务器把 all-aufe-edu-cn.vpn2… 301 到 -s 主机，会话 cookie 落在 -s 上（见 netlog A216E7A5），与 YKT 的 -s 约定一致。
-    static let baseURL = "http://all-aufe-edu-cn-s.vpn2.aufe.edu.cn:8118"
+    nonisolated static let baseURL = "http://all-aufe-edu-cn-s.vpn2.aufe.edu.cn:8118"
     /// 门户 API 地址：补上 sf_request_type（VPN 网页代理对 XHR/fetch 的标记；浏览器的门户 API 请求都带）
-    static func apiURL(_ path: String) -> String {
+    nonisolated static func apiURL(_ path: String) -> String {
         "\(baseURL)\(path)?sf_request_type=fetch"
+    }
+
+    /// 带业务 query 的门户 API 地址：深信服 EasyConnect 网关要求 `sf_request_type=fetch` 必须位于最后一个 query 参数，
+    /// 放在首位或中间会被网关直接返回 404（空 body）。
+    nonisolated static func apiURL(_ path: String, query: [(String, String)]) -> String {
+        let filtered = query.filter { $0.0 != "sf_request_type" }
+        var pairs = filtered.map { "\($0.0.urlEncoded)=\($0.1.urlEncoded)" }
+        pairs.append("sf_request_type=fetch")
+        return "\(baseURL)\(path)?\(pairs.joined(separator: "&"))"
     }
     /// 门户 CAS 入口：与 JWC（jwcxk2）、AAC 相同，从 UAAP CAS 登录开始，service 为门户 cas-entrance 的非 VPN 地址；
     /// 回跳地址再经 vpnURL 映射到 VPN 域名。
@@ -140,14 +149,31 @@ actor PortalService {
 
     /// 与 AAC、劳动俱乐部一致：VPN 网关通过 sdp-app-session 识别会话；门户自己的 JSESSIONID 仍走 cookie 存储。
     /// 日志里 3 次成功的 hpdata 都带着它，去掉它后两次都失败，所以保留。
-    private func apiHeaders() async -> [String: String] {
-        var headers = ["X-Requested-With": "XMLHttpRequest", "Referer": "\(Self.baseURL)/spa/portal/static/index.html"]
+    func apiHeaders(
+        refererPath: String = "/spa/portal/static/index.html",
+        includeXRequestedWith: Bool = true
+    ) async -> [String: String] {
+        var headers: [String: String] = ["Referer": "\(Self.baseURL)\(refererPath)"]
+        if includeXRequestedWith {
+            headers["X-Requested-With"] = "XMLHttpRequest"
+        }
         if let twf = await connection.twfId { headers["sdp-app-session"] = twf }
         return headers
     }
 
+    func portalSimpleClient() async throws -> HTTPClient {
+        guard let client = await connection.simpleClient else {
+            throw ServiceError.sessionExpired
+        }
+        return client
+    }
+
+    func clearCachedSession() {
+        hrmResourceID = nil
+    }
+
     /// 门户会话只建立一次：并发的功能页面共享同一次 SSO，失败结果不会被每个页面各自重试。
-    private func ensureSession() async throws -> String {
+    func ensureSession() async throws -> String {
         if let hrmResourceID { return hrmResourceID }
         if let interceptedUntil, Date() < interceptedUntil {
             throw ServiceError.parseError("学校 VPN 暂时拦截了门户请求，请彻底退出 App 后重新打开再试")
@@ -347,7 +373,7 @@ actor PortalService {
     }
 
     /// 解析 JSON 对象。解析失败且内容像 HTML（VPN 登录页）时视为会话失效。
-    private static func parseObject(_ data: Data) throws -> [String: Any] {
+    nonisolated static func parseObject(_ data: Data) throws -> [String: Any] {
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             return json
         }

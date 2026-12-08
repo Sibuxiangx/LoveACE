@@ -58,11 +58,21 @@ enum NetworkLogRedactor {
     nonisolated private static let sensitiveNames = [
         "authorization", "cookie", "set-cookie", "password", "passwd", "token",
         "ticket", "csrf", "rand", "secret", "credential", "jessionid", "jsessionid", "twfid",
-        "lt", "execution", "username", "session", "svpn_name", "svpn_password"
+        "lt", "execution", "username", "userid", "session", "svpn_name", "svpn_password"
     ]
 
-    /// 响应正文含明文凭据的接口：不写入网络日志正文，只记录字节数
-    nonisolated static let bodyOmittedPathSuffixes = ["/api/ec/dev/table/datas"]
+    /// 响应正文含明文凭据、个人资料或带令牌文档链接的接口：不写入网络日志正文，只记录字节数
+    nonisolated static let bodyOmittedPathSuffixes = [
+        "/api/ec/dev/table/datas",
+        "/api/cube/new/card/mainFields",
+        "/api/workflow/reqform/loadForm",
+        "/api/workflow/linkage/reqDataInputResult",
+        "/api/workflow/reqform/requestOperation",
+        "/api/workflow/reqform/requestWithdraw",
+        "/api/doc/upload/uploadFile2Doc",
+        "/spa/document/index2file.jsp",
+        "/weaver/weaver.file.FileDownload",
+    ]
 
     nonisolated static func omitsBody(_ url: URL?) -> Bool {
         guard let path = url?.path else { return false }

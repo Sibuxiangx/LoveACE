@@ -76,6 +76,46 @@ actor HTTPClient {
         return try await execute(request)
     }
 
+    func postMultipart(
+        _ urlString: String,
+        fields: [(name: String, value: String)],
+        fileFieldName: String,
+        fileName: String,
+        mimeType: String,
+        fileData: Data,
+        headers: [String: String] = [:]
+    ) async throws -> (Data, HTTPURLResponse) {
+        let boundary = "LoveACE-\(UUID().uuidString)"
+        let safeName = fileName
+            .replacingOccurrences(of: "\"", with: "_")
+            .replacingOccurrences(of: "\r", with: "_")
+            .replacingOccurrences(of: "\n", with: "_")
+        var body = Data()
+        func appendUTF8(_ text: String) {
+            body.append(Data(text.utf8))
+        }
+        for field in fields {
+            let safeFieldName = field.name
+                .replacingOccurrences(of: "\"", with: "_")
+                .replacingOccurrences(of: "\r", with: "")
+                .replacingOccurrences(of: "\n", with: "")
+            appendUTF8("--\(boundary)\r\n")
+            appendUTF8("Content-Disposition: form-data; name=\"\(safeFieldName)\"\r\n\r\n")
+            appendUTF8("\(field.value)\r\n")
+        }
+        appendUTF8("--\(boundary)\r\n")
+        appendUTF8("Content-Disposition: form-data; name=\"\(fileFieldName)\"; filename=\"\(safeName)\"\r\n")
+        appendUTF8("Content-Type: \(mimeType)\r\n\r\n")
+        body.append(fileData)
+        appendUTF8("\r\n--\(boundary)--\r\n")
+        return try await postRaw(
+            urlString,
+            body: body,
+            contentType: "multipart/form-data; boundary=\(boundary)",
+            headers: headers
+        )
+    }
+
     private func execute(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let requestID = UUID().uuidString
         let startedAt = Date()
@@ -255,13 +295,13 @@ final class HTTPClientSessionDelegate: NSObject, URLSessionTaskDelegate, Sendabl
 }
 
 extension String {
-    var urlEncoded: String {
+    nonisolated var urlEncoded: String {
         addingPercentEncoding(withAllowedCharacters: .urlQueryValueAllowed) ?? self
     }
 }
 
 extension CharacterSet {
-    static let urlQueryValueAllowed: CharacterSet = {
+    nonisolated static let urlQueryValueAllowed: CharacterSet = {
         var cs = CharacterSet.urlQueryAllowed
         cs.remove(charactersIn: "&=+")
         return cs
