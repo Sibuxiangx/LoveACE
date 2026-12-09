@@ -1,6 +1,8 @@
 package app
 
 import (
+	"runtime"
+
 	"github.com/Sibuxiangx/loveace-desktop/internal/analytics"
 	"github.com/Sibuxiangx/loveace-desktop/internal/design"
 	"github.com/egoist/mygo"
@@ -16,7 +18,7 @@ func Run() error {
 		analytics.Start()
 		analytics.Track("app_start", map[string]string{"launch_source": "launcher"})
 		a := newApp(data)
-		a.win = mygo.NewWindow(mygo.WindowOptions{
+		opts := mygo.WindowOptions{
 			Title:     "彩带小工具",
 			Width:     960,
 			Height:    680,
@@ -33,7 +35,12 @@ func Run() error {
 			// would override it.
 			StateKey: "main",
 			Content:  ui.View(a.view),
-		})
+		}
+		if runtime.GOOS == "linux" {
+			// Keep window controls and dragging in the window manager's title bar.
+			opts.TitleBarStyle, opts.TitleBarHeight, opts.Vibrancy = mygo.TitleBarDefault, 0, ""
+		}
+		a.win = mygo.NewWindow(opts)
 		a.watchFocus()
 		a.startUpdateCheck()
 		a.login.AutoSignIn()

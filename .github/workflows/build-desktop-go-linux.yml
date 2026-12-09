@@ -1,0 +1,117 @@
+name: Build Linux Desktop
+
+on:
+  pull_request:
+    paths:
+      - 'desktop-go/**'
+      - 'utils/manifest_v2/**'
+      - '.github/workflows/build-desktop-go-linux.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build only; skip the S3/CDN release
+        default: true
+        type: boolean
+      changelog:
+        description: Release changelog
+        type: string
+      content:
+        description: Release summary
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.packages.outputs.version }}
+      build: ${{ steps.packages.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop-go/go.mod
+          cache-dependency-path: desktop-go/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - uses: astral-sh/setup-uv@v5
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm desktop-file-utils curl
+      - name: Go checks
+        working-directory: desktop-go
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./... -count=1
+      - name: Release manifest tests
+        working-directory: utils/manifest_v2
+        run: uv run --locked python -m unittest discover -s tests
+      - name: Build and verify packages
+        id: packages
+        run: |
+          ./desktop-go/linux/build.sh
+          cd desktop-go/build/linux-packages
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v5
+        with:
+          name: loveace-go-linux-x86_64
+          path: |
+            desktop-go/build/linux-packages/*.deb
+            desktop-go/build/linux-packages/*.rpm
+            desktop-go/build/linux-packages/*.AppImage
+            desktop-go/build/linux-packages/SHA256SUMS
+          if-no-files-found: error
+
+  upload-manifest:
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.dry_run == false }}
+    runs-on: ubuntu-24.04
+    environment: S3
+    concurrency:
+      group: loveace-manifest-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: loveace-go-linux-x86_64
+          path: linux-packages
+      - uses: astral-sh/setup-uv@v5
+      - name: Verify downloaded packages
+        working-directory: linux-packages
+        run: sha256sum -c SHA256SUMS
+      - name: Publish Linux release
+        working-directory: utils/manifest_v2
+        env:
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          CDN_BASE_URL: https://release.loveace.top
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          CONTENT: ${{ inputs.content }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          packages="$GITHUB_WORKSPACE/linux-packages"
+          # AppImage is first so the legacy manifest retains its AppImage link.
+          uv run --locked python cli.py release \
+            --platform linux --arch x86_64 --version "$VERSION" --build "$BUILD" \
+            --file "$packages/LoveACE-Go-$VERSION-x86_64.AppImage" \
+            --file "$packages/loveace-go_${VERSION}_amd64.deb" \
+            --file "$packages/loveace-go-$VERSION-1.x86_64.rpm" \
+            --content "$CONTENT" --changelog "$CHANGELOG"

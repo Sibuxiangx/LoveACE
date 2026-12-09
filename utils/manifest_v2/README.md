@@ -57,6 +57,13 @@ uv run python cli.py release \
   --file app-release.apk \
   --changelog "更新内容"
 
+# Linux: one release with three artifacts; the first is the legacy OTA link.
+uv run python cli.py release \
+  --platform linux --arch x86_64 --version 2.0.0 --build 20000 \
+  --file LoveACE-Go-2.0.0-x86_64.AppImage \
+  --file loveace-go_2.0.0_amd64.deb \
+  --file loveace-go-2.0.0-1.x86_64.rpm
+
 # TestFlight or web destination
 uv run python cli.py web-release \
   --platform ios \

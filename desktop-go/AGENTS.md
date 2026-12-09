@@ -36,6 +36,7 @@
 - 功能包：`internal/aac`（爱安财，含导出）、`internal/card`（一卡通）、`internal/portal`（借阅与门禁）、`internal/repair`（零星维修）、`internal/electricity`（电费）、`internal/exam`（考试安排）、`internal/scores`（学期成绩）、`internal/competition`（竞赛信息）、`internal/evaluation`（自动教师评价，写操作）、`internal/timetable`（课程表，课程色在 `colors.go`）、`internal/plan`（培养方案）、`internal/labor`（劳动俱乐部）、`internal/home`（首页与时钟）、`internal/settings`（设置存储、登录节流、设置页）、`internal/login`（登录页与登录流程）。
 - 空闲教室与开课查询：`internal/freeclass`（空闲教室，读取经 `jwc.FreeClassroom*`，合并与停用判定在客户端）、`internal/courseoffer`（开课查询，筛选由学校完成）。
 - `smartui/`：智能排课网页。`embed.go` 嵌入 `dist/`；`app/` 是 Flutter 源码（从旧 `desktop/lib` 剥离）；`dist/` 是构建产物，不手改。
+- `linux/`：Linux x86_64 的 DEB、RPM 和 AppImage 构建脚本及 RPM spec，三者共用同一可执行文件。构建与手动发布说明见 `linux/README.md`；PR 不发布，客户端不自动更新。
 - `assets/`：字体（MiSans）、应用图标。
 
 ## 读取学校数据

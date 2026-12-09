@@ -33,7 +33,7 @@ LoveACE 是一个围绕校园学习与生活场景构建的多端项目，提供
 
 - **Android**：Kotlin + Jetpack Compose
 - **iOS**：SwiftUI
-- **Desktop**：Flutter，覆盖 macOS 与 Windows
+- **Desktop**：Go + MyGo 原生桌面界面，智能排课使用嵌入式 Flutter Web；覆盖 macOS、Windows 和 Linux
 - **Analytics Worker**：Cloudflare Worker + D1，用于匿名统计聚合展示
 
 历史版本和旧后端以分支形式保留，便于查阅与迁移。
@@ -50,7 +50,7 @@ LoveACE 是一个围绕校园学习与生活场景构建的多端项目，提供
 LoveACE/
 ├── android/              # Android 原生客户端
 ├── ios/                  # iOS 原生客户端
-├── desktop/              # Flutter 桌面端（macOS / Windows）
+├── desktop-go/           # Go/MyGo 桌面端；智能排课使用 Flutter Web
 ├── analytics-worker/     # 匿名统计 Worker 与 BI 页面
 ├── assets/               # README 与仓库展示资源
 └── .github/workflows/    # 手动发布工作流
@@ -142,68 +142,11 @@ gh workflow run ios-testflight.yml --ref main -f dry_run=false
 
 ## Desktop 构建与发布
 
-Desktop 项目位于：
+当前桌面端由 Go/MyGo 绘制原生界面，智能排课使用内嵌的 Flutter Web。
 
-```text
-desktop/
-```
+Linux x86_64 的 DEB、RPM 和 AppImage 构建、安装及依赖见 [Linux 桌面端说明](desktop-go/linux/README.md)。[Linux 工作流](.github/workflows/build-desktop-go-linux.yml) 在相关 PR 上只构建并上传工件；维护者可在 `main` 上手动发布到 `https://release.loveace.top`，默认不发布。Linux 客户端需手动更新。
 
-本地调试：
-
-```bash
-cd desktop
-flutter pub get
-flutter run -d macos      # macOS
-flutter run -d windows    # Windows
-flutter run -d linux      # Linux
-```
-
-桌面端发布通过手动 workflow 完成。macOS 会完成 Developer ID 签名、公证与 stapling；Windows 会生成 Inno Setup 安装器；Linux 会打包为 AppImage（`.desktop/appimage/build-appimage.sh`，产物在 `desktop/build/appimage/`）。各桌面端的 manifest 写入由统一并发组自动串行化。
-
-```bash
-gh workflow run build-desktop-macos.yml \
-  --ref main \
-  -f dry_run=false \
-  -f changelog="更新内容" \
-  -f content="发现新版本" \
-  -f force=false
-
-gh workflow run build-desktop-windows.yml \
-  --ref main \
-  -f dry_run=false \
-  -f changelog="更新内容" \
-  -f content="发现新版本" \
-  -f force=false
-
-gh workflow run build-desktop-linux-appimage.yml \
-  --ref main \
-  -f dry_run=false \
-  -f changelog="更新内容" \
-  -f content="发现新版本" \
-  -f force=false
-```
-
-本地打包 AppImage：
-
-```bash
-desktop/appimage/build-appimage.sh
-```
-
-产物位于 `desktop/build/appimage/LoveACE-<版本>-x86_64.AppImage`，可直接 `./xxx.AppImage` 运行；发布到 `release.loveace.top` 的流程与 macOS/Windows 一致，`linux` 平台已由 `utils/manifest_v2` 支持。
-
-### Linux 运行时依赖
-
-AppImage 已内置 `libsecret` 及其加密依赖（含 gnutls/gcrypt 私有闭包），无需系统安装 libsecret 即可启动。仍需宿主环境提供：
-
-| 依赖 | 用途 | 缺失时的表现 |
-| --- | --- | --- |
-| GTK3 | 基础 UI 框架 | 无法启动 |
-| `xdg-desktop-portal` + 对应桌面 backend | CSV 导出保存对话框（file_picker） | 导出时报「无法打开保存文件对话框」 |
-| `xdg-utils`（`xdg-open`） | 导出后自动打开文件、跳转浏览器 | 文件仍会保存，仅不自动打开 |
-
-在 i3/sway 等最小化窗口管理器或容器环境中，请安装 `xdg-desktop-portal`、`xdg-desktop-portal-gtk`（或对应桌面 backend）与 `xdg-utils`。
-
-所有公开安装包固定通过 `https://release.loveace.top` 分发。
+macOS 和 Windows 仍分别使用 [macOS 构建工作流](.github/workflows/build-desktop-macos.yml) 和 [Windows 构建工作流](.github/workflows/build-desktop-windows.yml)。
 
 ## 本地开发
 
@@ -214,7 +157,7 @@ cd LoveACE
 
 - Android：用 Android Studio 打开 `android/`
 - iOS：用 Xcode 打开 `ios/loveaceios.xcodeproj`
-- Desktop：用支持 Flutter 的 IDE 打开 `desktop/`
+- Desktop：用 Go IDE 打开 `desktop-go/`，智能排课前端位于 `desktop-go/smartui/app/`
 - Worker：进入 `analytics-worker/` 后按该目录 README 配置与部署
 
 ## 许可证

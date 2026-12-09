@@ -1,5 +1,13 @@
+import hashlib
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
+
+from typer.testing import CliRunner
+
+import cli
 
 from cli import (
     LEGACY_MANIFEST_KEY,
@@ -42,6 +50,11 @@ def semester_data() -> SemesterDataFile:
 class FakeClient:
     def __init__(self, objects=None):
         self.objects = objects or {}
+        self.uploaded_files = {}
+
+    def upload_file(self, local_path, key):
+        self.uploaded_files[key] = Path(local_path).read_bytes()
+        return f"https://release.loveace.top/{key}"
 
     def get_json(self, key, *, missing_ok=False):
         value = self.objects.get(key)
@@ -147,6 +160,66 @@ class ManifestTests(unittest.TestCase):
         manifest, migrated = load_manifest_v2(client)
         self.assertTrue(migrated)
         self.assertEqual(manifest.announcements[0].title, "Hello")
+
+
+class NativeReleaseTests(unittest.TestCase):
+    def publish(self, client, platform, filenames):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = [
+                "release", "--platform", platform, "--version", "2.0.0",
+                "--build", "20000", "--arch", "x86_64",
+            ]
+            for filename in filenames:
+                path = Path(tmp) / filename
+                path.write_bytes(filename.encode())
+                args.extend(["--file", str(path)])
+            with mock.patch.object(cli, "S3Client", return_value=client):
+                return CliRunner().invoke(cli.app, args)
+
+    def test_linux_release_contains_all_three_packages(self):
+        names = [
+            "LoveACE-Go-2.0.0-x86_64.AppImage",
+            "loveace-go_2.0.0_amd64.deb",
+            "loveace-go-2.0.0-1.x86_64.rpm",
+        ]
+        client = FakeClient()
+        result = self.publish(client, "linux", names)
+        self.assertEqual(result.exit_code, 0, result.output)
+        linux = client.objects[MANIFEST_V2_KEY]["platforms"]["linux"]
+        self.assertEqual(len(linux["releases"]), 1)
+        release = linux["releases"][0]
+        self.assertEqual(release["id"], "linux-2.0.0-20000")
+        self.assertEqual(
+            [a["type"] for a in release["artifacts"]], ["appimage", "deb", "rpm"]
+        )
+        for artifact, name in zip(release["artifacts"], names):
+            key = f"loveace/releases/linux/2.0.0/20000/{name}"
+            payload = name.encode()
+            self.assertEqual(client.uploaded_files[key], payload)
+            self.assertEqual(artifact["url"], f"https://release.loveace.top/{key}")
+            self.assertEqual(artifact["arch"], "x86_64")
+            self.assertEqual(artifact["size"], len(payload))
+            self.assertEqual(artifact["checksums"]["sha256"], hashlib.sha256(payload).hexdigest())
+            self.assertEqual(artifact["checksums"]["md5"], hashlib.md5(payload).hexdigest())
+        legacy = client.objects[LEGACY_MANIFEST_KEY]["ota"]["linux"]
+        self.assertEqual(legacy["url"], release["artifacts"][0]["url"])
+        self.assertFalse(legacy["force_ota"])
+
+    def test_single_file_release_remains_supported(self):
+        client = FakeClient()
+        result = self.publish(client, "windows", ["setup.exe"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        release = client.objects[MANIFEST_V2_KEY]["platforms"]["windows"]["releases"][0]
+        self.assertEqual([a["type"] for a in release["artifacts"]], ["exe"])
+
+    def test_invalid_or_duplicate_file_does_not_publish(self):
+        for filenames in (["app.AppImage", "app.txt"], ["app.rpm", "app.rpm"]):
+            with self.subTest(filenames=filenames):
+                client = FakeClient()
+                result = self.publish(client, "linux", filenames)
+                self.assertEqual(result.exit_code, 2, result.output)
+                self.assertEqual(client.uploaded_files, {})
+                self.assertEqual(client.objects, {})
 
 
 if __name__ == "__main__":

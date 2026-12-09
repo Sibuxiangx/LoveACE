@@ -14,6 +14,7 @@ from rich.table import Table
 
 from manifest import (
     ArtifactChecksums,
+    NATIVE_ARTIFACT_TYPES,
     PreloginNotice,
     SemesterDataFile,
     LoveACEManifest,
@@ -41,7 +42,6 @@ DOWNLOAD_PAGE_V2_KEY = "loveace/download_page_v2.html"
 FAVICON_KEY = "loveace/favicon.png"
 DOWNLOAD_ASSET_PREFIX = "loveace/assets"
 LOCAL_SEMESTER_FILE = Path(__file__).parent / "semesters.json"
-NATIVE_ARTIFACT_TYPES = {"apk", "exe", "msix", "dmg", "zip", "appimage"}
 
 
 def dump_json(model) -> str:
@@ -141,7 +141,10 @@ def release(
     version: str = typer.Option(..., "--version", "-v", help="Display version"),
     build: int = typer.Option(..., "--build", "-b", min=0, help="Platform build number"),
     platform: str = typer.Option(..., "--platform", "-p"),
-    file: Path = typer.Option(..., "--file", "-f", exists=True, dir_okay=False),
+    files: list[Path] = typer.Option(
+        ..., "--file", "-f", exists=True, dir_okay=False,
+        help="Repeat for multiple artifacts. The first is used by the legacy manifest.",
+    ),
     force: bool = typer.Option(False, "--force"),
     minimum_supported_build: Optional[int] = typer.Option(
         None, "--minimum-supported-build", min=0
@@ -155,16 +158,32 @@ def release(
     if force and minimum_supported_build is not None:
         raise typer.BadParameter("use either --force or --minimum-supported-build")
 
+    if len({file.name for file in files}) != len(files):
+        raise typer.BadParameter("release artifact filenames must be unique")
+
+    # Validate every file before uploading any, and publish a single release
+    # record only after all uploads have completed.
+    uploads = []
+    for file in files:
+        artifact_type = infer_artifact_type(file)
+        md5, sha256 = get_file_hashes(file)
+        key = f"loveace/releases/{platform}/{version}/{build}/{file.name}"
+        artifact = ReleaseArtifact(
+            type=artifact_type,
+            arch=arch,
+            url=f"{CANONICAL_CDN_BASE_URL}/{key}",
+            size=file.stat().st_size,
+            checksums=ArtifactChecksums(sha256=sha256, md5=md5),
+        )
+        uploads.append((file, key, artifact))
+
     client = S3Client()
     manifest, _ = load_manifest_v2(client)
-    md5, sha256 = get_file_hashes(file)
-    artifact_type = infer_artifact_type(file)
-    object_key = f"loveace/releases/{platform}/{version}/{build}/{file.name}"
-    with console.status(f"[bold blue]Uploading {file.name}..."):
-        download_url = client.upload_file(str(file), object_key)
-    expected_prefix = f"{CANONICAL_CDN_BASE_URL}/loveace/releases/"
-    if not download_url.startswith(expected_prefix):
-        raise RuntimeError(f"release URL is not canonical: {download_url}")
+    for file, key, artifact in uploads:
+        with console.status(f"[bold blue]Uploading {file.name}..."):
+            download_url = client.upload_file(str(file), key)
+        if download_url != artifact.url:
+            raise RuntimeError(f"release URL is not canonical: {download_url}")
 
     release_record = Release(
         id=f"{platform}-{version}-{build}",
@@ -173,15 +192,7 @@ def release(
         published_at=utc_now(),
         summary=content,
         changelog=[changelog] if changelog else [],
-        artifacts=[
-            ReleaseArtifact(
-                type=artifact_type,
-                arch=arch,
-                url=download_url,
-                size=file.stat().st_size,
-                checksums=ArtifactChecksums(sha256=sha256, md5=md5),
-            )
-        ],
+        artifacts=[artifact for _, _, artifact in uploads],
     )
     platform_manifest = add_release(manifest, platform, release_record)
     if force:
@@ -195,8 +206,11 @@ def release(
             f"[bold green]Release published[/]\n\n"
             f"[cyan]Platform:[/] {platform}\n"
             f"[cyan]Version:[/] {version} ({build})\n"
-            f"[cyan]SHA-256:[/] {sha256}\n"
-            f"[cyan]URL:[/] {download_url}",
+            + "\n".join(
+                f"[cyan]URL:[/] {artifact.url}\n"
+                f"[cyan]SHA-256:[/] {artifact.checksums.sha256}"
+                for _, _, artifact in uploads
+            ),
             title="Release",
         )
     )

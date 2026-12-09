@@ -2,6 +2,7 @@ package design
 
 import (
 	"math"
+	"runtime"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -226,10 +227,13 @@ func SectionTitle(c *ui.Context, t *ui.Theme, text string) {
 	ui.Text(c, text).FontSize(13).Bold().TextColor(t.TextMuted)
 }
 
-// DragStrip is the top of a page that drags the window. The title bar is
-// hidden, so the strip is the room it leaves: the full width of its column, as
-// tall as the title bar. Controls never go on it.
+// DragStrip leaves room for the hidden title bar and drags the window.
+// Linux uses a native title bar, so it only needs the usual top padding.
 func DragStrip(c *ui.Context) {
+	if runtime.GOOS == "linux" {
+		ui.Box(c).Height(CompactPad).Shrink(0)
+		return
+	}
 	ui.Box(c).FillWidth().Height(TitleBarHeight).Shrink(0).DragWindow()
 }
 

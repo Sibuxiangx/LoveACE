@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"regexp"
+	"runtime"
 	"time"
 
 	"github.com/Sibuxiangx/loveace-desktop/internal/account"
@@ -17,6 +18,7 @@ import (
 	"github.com/Sibuxiangx/loveace-desktop/internal/snapshot"
 	"github.com/Sibuxiangx/loveace-go/core/errs"
 	"github.com/Sibuxiangx/loveace-go/core/session"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -87,18 +89,28 @@ func (f *Feature) AutoSignIn() {
 		return
 	}
 	password, ok, err := account.LoadPassword(id)
+	if f.applyRemembered(id, password, ok, err) {
+		f.startLogin(account.NewAccount(id, password), "")
+	}
+}
+
+func (f *Feature) applyRemembered(id, password string, found bool, err error) bool {
 	if err != nil {
-		log.Printf("credentials: load: %v", err)
-		return
+		log.Print("credentials: cannot read from system store")
+		if runtime.GOOS == "linux" {
+			f.form.id, f.form.remember = id, true
+			f.form.status = "无法读取系统钥匙串，请手动登录。"
+		}
+		return false
 	}
-	if !ok {
-		f.st.DropRemembered()
+	if !found {
+		// The store has confirmed there is nothing to delete.
+		f.st.RememberID = ""
 		f.st.Persist()
-		return
+		return false
 	}
-	fm := &f.form
-	fm.id, fm.password, fm.remember = id, password, true
-	f.startLogin(account.NewAccount(id, password), "")
+	f.form.id, f.form.password, f.form.remember = id, password, true
+	return true
 }
 
 // View draws the sign-in page.
@@ -144,11 +156,10 @@ func (f *Feature) View(c *ui.Context, t *ui.Theme) {
 
 		ui.Box(c).Width(1).Background(t.Border)
 
-		// The right pane keeps a strip at the top to drag the window from,
-		// and centers the card under it.
+		// The right pane centers the card under the strip for the title bar.
 		pane := ui.Column(c).Grow(1).MinWidth(0).Background(t.Background)
 		pane.Children(func() {
-			ui.Box(c).Height(design.TitleBarHeight).Shrink(0).DragWindow()
+			design.DragStrip(c)
 			ui.Column(c).Grow(1).Center().Children(func() {
 				if f.viewing {
 					f.snapshotCard(c, t)
@@ -400,11 +411,19 @@ func (f *Feature) finishLogin(acc *account.Account, err error) {
 	case err == nil:
 		password := fm.password
 		f.th.Clear(acc.ID)
-		f.keepCredentials(acc.ID, password)
+		storeErr := f.keepCredentials(acc.ID, password, account.SavePassword)
 		analytics.SetUser(acc.ID)
 		analytics.Track("login_success", nil)
 		*fm = loginForm{}
 		f.onSignedIn(acc)
+		if storeErr != nil && runtime.GOOS == "linux" {
+			go func() {
+				_, _ = mygo.Dialog.Message(mygo.MessageOptions{
+					Type:    mygo.MessageWarning,
+					Message: "已登录，但未能保存密码。请检查桌面会话中的系统钥匙串（Secret Service）。",
+				})
+			}()
+		}
 	case errors.As(err, &need):
 		image, decodeErr := ui.DecodeBitmap(need.Image)
 		fm.pending, fm.captcha, fm.code, fm.status = nil, nil, "", ""
@@ -468,21 +487,23 @@ func (f *Feature) countFailure(id, base string) string {
 // keepCredentials stores the password of a successful sign-in when the user
 // asked to be remembered, and drops the remembered password of anyone else. The
 // password goes to the credential store; settings.json keeps only the ID.
-func (f *Feature) keepCredentials(id, password string) {
+func (f *Feature) keepCredentials(id, password string, save func(string, string) error) error {
 	switch {
 	case f.form.remember:
+		if err := save(id, password); err != nil {
+			log.Print("credentials: cannot save in system store")
+			return err
+		}
+		// Do not drop the previous record until the replacement is saved.
 		if old := f.st.RememberID; old != "" && old != id {
 			f.st.DropRemembered()
-		}
-		if err := account.SavePassword(id, password); err != nil {
-			log.Printf("credentials: save: %v", err)
-			return
 		}
 		f.st.RememberID = id
 	case f.st.RememberID == id:
 		f.st.DropRemembered()
 	}
 	f.st.Persist()
+	return nil
 }
 
 // signInMessage is the text for a sign-in that failed for a reason other than a
