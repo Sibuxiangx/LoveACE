@@ -3,6 +3,14 @@
   "identifier": "cn.linota.loveace.mygo",
   "version": "2.0.0",
   "icon": "internal/design/assets/icon.png",
+  "license": "Apache-2.0",
+  "linux": {
+    "comment": "校园学习与生活工具箱",
+    "categories": ["Education"],
+    "command": "loveace-go",
+    "formats": ["deb"],
+    "depends": { "deb": ["libsecret-1-0"] }
+  },
   "windows": {
     "installerInclude": "installer/legacy-inno.nsh"
   },

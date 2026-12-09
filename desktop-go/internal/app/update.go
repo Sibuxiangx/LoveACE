@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 
@@ -20,7 +22,7 @@ var updateBusy atomic.Bool
 // startUpdateCheck checks for an update once, in the background, after the app starts. A failed
 // check is silent; an offer opens its dialog.
 func (a *app) startUpdateCheck() {
-	if !updateBusy.CompareAndSwap(false, true) {
+	if runtime.GOOS == "linux" || !updateBusy.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
@@ -36,6 +38,10 @@ func (a *app) startUpdateCheck() {
 // checkUpdateManually is the settings page's 检查更新: it checks now and tells the user the
 // result.
 func (a *app) checkUpdateManually() {
+	if runtime.GOOS == "linux" {
+		go alert(mygo.MessageInfo, linuxUpdateMessage(os.Getenv("APPIMAGE") != ""))
+		return
+	}
 	if !updateBusy.CompareAndSwap(false, true) {
 		return
 	}
@@ -53,6 +59,13 @@ func (a *app) checkUpdateManually() {
 			a.promptUpdate(offer)
 		}
 	}()
+}
+
+func linuxUpdateMessage(appImage bool) string {
+	if appImage {
+		return "AppImage 不会自动更新。请下载新版 AppImage 后退出应用并替换旧文件。"
+	}
+	return "Linux 版不会自动更新。请下载新版 DEB 或 RPM，再使用系统的软件包管理器安装。"
 }
 
 // promptUpdate asks whether to install offer. A forced update has no 稍后: its other button

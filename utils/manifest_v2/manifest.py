@@ -15,7 +15,7 @@ from pydantic import (
 
 
 PLATFORMS = ("android", "ios", "windows", "macos", "linux")
-NATIVE_ARTIFACT_TYPES = {"apk", "exe", "msix", "dmg", "zip", "appimage"}
+NATIVE_ARTIFACT_TYPES = {"apk", "exe", "msix", "dmg", "zip", "appimage", "deb", "rpm"}
 CANONICAL_RELEASE_HOST = "release.loveace.top"
 RELEASE_PATH_PREFIX = "/loveace/releases/"
 
@@ -161,7 +161,9 @@ class ArtifactChecksums(BaseModel):
 
 
 class ReleaseArtifact(BaseModel):
-    type: Literal["apk", "exe", "msix", "dmg", "zip", "appimage", "testflight", "web"]
+    type: Literal[
+        "apk", "exe", "msix", "dmg", "zip", "appimage", "deb", "rpm", "testflight", "web"
+    ]
     url: str
     arch: Optional[str] = None
     size: Optional[int] = Field(default=None, ge=0)
