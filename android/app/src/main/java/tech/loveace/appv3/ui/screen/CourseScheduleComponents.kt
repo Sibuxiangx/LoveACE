@@ -58,6 +58,7 @@ import tech.loveace.appv3.data.model.CourseScheduleRecord
 import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleOption
 import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleQuery
 import tech.loveace.appv3.ui.designsystem.ExpressiveBottomSheet
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
 import tech.loveace.appv3.ui.designsystem.ExpressiveDropdownField
 import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
 import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
