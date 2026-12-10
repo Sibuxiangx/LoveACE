@@ -163,11 +163,11 @@ class ManifestTests(unittest.TestCase):
 
 
 class NativeReleaseTests(unittest.TestCase):
-    def publish(self, client, platform, filenames):
+    def publish(self, client, platform, filenames, build=20000):
         with tempfile.TemporaryDirectory() as tmp:
             args = [
                 "release", "--platform", platform, "--version", "2.0.0",
-                "--build", "20000", "--arch", "x86_64",
+                "--build", str(build), "--arch", "x86_64",
             ]
             for filename in filenames:
                 path = Path(tmp) / filename
@@ -193,8 +193,9 @@ class NativeReleaseTests(unittest.TestCase):
             [a["type"] for a in release["artifacts"]], ["appimage", "deb", "rpm"]
         )
         for artifact, name in zip(release["artifacts"], names):
-            key = f"loveace/releases/linux/2.0.0/20000/{name}"
             payload = name.encode()
+            digest = hashlib.sha256(payload).hexdigest()
+            key = f"loveace/releases/linux/2.0.0/20000/{digest}/{name}"
             self.assertEqual(client.uploaded_files[key], payload)
             self.assertEqual(artifact["url"], f"https://release.loveace.top/{key}")
             self.assertEqual(artifact["arch"], "x86_64")
@@ -204,6 +205,52 @@ class NativeReleaseTests(unittest.TestCase):
         legacy = client.objects[LEGACY_MANIFEST_KEY]["ota"]["linux"]
         self.assertEqual(legacy["url"], release["artifacts"][0]["url"])
         self.assertFalse(legacy["force_ota"])
+
+    def test_linux_partial_upload_does_not_change_published_manifest_or_artifacts(self):
+        client = FakeClient()
+        names = ["app.AppImage", "app.deb", "app.rpm"]
+        self.assertEqual(self.publish(client, "linux", names).exit_code, 0)
+        old_objects = json.loads(json.dumps(client.objects))
+        old_uploads = dict(client.uploaded_files)
+        original = client.upload_file
+        calls = 0
+
+        def fail_second(local_path, key):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise RuntimeError("injected upload failure")
+            return original(local_path, key)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name in names:
+                file = Path(tmp) / name
+                file.write_bytes(b"changed " + name.encode())
+                paths.extend(["--file", str(file)])
+            with mock.patch.object(cli, "S3Client", return_value=client), mock.patch.object(
+                client, "upload_file", side_effect=fail_second
+            ):
+                result = CliRunner().invoke(cli.app, [
+                    "release", "--platform", "linux", "--version", "2.0.0",
+                    "--build", "20001", *paths,
+                ])
+        self.assertEqual(calls, 2)
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertEqual(client.objects, old_objects)
+        for key, payload in old_uploads.items():
+            self.assertEqual(client.uploaded_files[key], payload)
+
+    def test_linux_requires_newer_build_before_any_upload(self):
+        client = FakeClient()
+        self.assertEqual(self.publish(client, "linux", ["app.deb"]).exit_code, 0)
+        before = json.loads(json.dumps(client.objects))
+        with mock.patch.object(client, "upload_file") as upload:
+            for build in (20000, 19999):
+                result = self.publish(client, "linux", ["app.deb"], build=build)
+                self.assertEqual(result.exit_code, 2, result.output)
+            upload.assert_not_called()
+        self.assertEqual(before, client.objects)
 
     def test_single_file_release_remains_supported(self):
         client = FakeClient()

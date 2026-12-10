@@ -167,7 +167,13 @@ def release(
     for file in files:
         artifact_type = infer_artifact_type(file)
         md5, sha256 = get_file_hashes(file)
-        key = f"loveace/releases/{platform}/{version}/{build}/{file.name}"
+        # Linux builds can be retried without changing bytes behind an already
+        # published URL. Hash-qualified keys also keep partial uploads harmless
+        # to readers of an older manifest.
+        prefix = f"loveace/releases/{platform}/{version}/{build}"
+        if platform == "linux":
+            prefix += f"/{sha256}"
+        key = f"{prefix}/{file.name}"
         artifact = ReleaseArtifact(
             type=artifact_type,
             arch=arch,
@@ -179,6 +185,11 @@ def release(
 
     client = S3Client()
     manifest, _ = load_manifest_v2(client)
+    if platform == "linux":
+        previous = manifest.platforms.get(platform, PlatformManifest()).releases
+        latest_build = max((r.build for r in previous if r.build is not None), default=-1)
+        if build <= latest_build:
+            raise typer.BadParameter(f"Linux build must be newer than {latest_build}")
     for file, key, artifact in uploads:
         with console.status(f"[bold blue]Uploading {file.name}..."):
             download_url = client.upload_file(str(file), key)

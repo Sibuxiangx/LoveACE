@@ -21,6 +21,14 @@ rejects any other `CDN_BASE_URL` and stores immutable artifacts under:
 loveace/releases/<platform>/<version>/<build>/<filename>
 ```
 
+Linux artifacts additionally include their SHA-256 as a directory before the
+filename. This keeps already-published files unchanged when a Linux build is
+retried with different bytes; failed uploads can leave unreferenced objects.
+Linux builds must increase: duplicate or older builds are rejected before upload.
+Publish a new build to roll back a code change. Manifest v2 and its legacy
+projection are separate writes. If only the legacy write failed, verify the v2
+record and its files, then use `bootstrap` to regenerate the projection.
+
 Consumers read metadata from
 `https://loveace.linota.cn/loveace/manifest_v2.json` first and fall back to
 `https://release.loveace.top/loveace/manifest_v2.json`. This EdgeOne-first

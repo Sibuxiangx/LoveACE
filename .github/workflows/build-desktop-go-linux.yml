@@ -54,9 +54,11 @@ jobs:
           test -z "$(gofmt -l .)"
           go vet ./...
           go test ./... -count=1
-      - name: Release manifest tests
+      - name: Release manifest and download page tests
         working-directory: utils/manifest_v2
-        run: uv run --locked python -m unittest discover -s tests
+        run: |
+          uv run --locked python -m unittest discover -s tests
+          node --test tests/test_download_page.cjs
       - name: Build and verify packages
         id: packages
         run: |
