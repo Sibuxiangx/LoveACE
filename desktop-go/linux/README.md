@@ -22,6 +22,14 @@ sha256sum -c SHA256SUMS
 
 三个安装包作为同一个 Linux 版本发布到现有 S3/CDN，下载页从 manifest v2 列出三者及 SHA-256。旧清单只有一个链接，继续指向 AppImage。发布不会创建 GitHub Release，也不会为 Go Linux 客户端启用自动更新或强制更新。
 
+上线顺序（均须维护者明确确认）：
+
+1. 合并相关代码后，在 `main` 手动运行 `deploy-release-metadata.yml`，选择 `deploy-page` 部署下载页面。
+2. 在 `main` 手动运行 `build-desktop-go-linux.yml`，先保留默认 `dry_run=true` 检查构建产物；确认后另一次运行设置 `dry_run=false` 发布软件包与清单。
+3. 检查 `https://release.loveace.top/loveace/manifest_v2.json` 的 Linux 条目包含三个格式及各自 SHA-256；从 `https://release.loveace.top/loveace/download.html` 下载并验证软件包。页面缓存或备用域名可能延迟更新，应分别核查。
+
+Linux 软件包采用内容摘要目录，重试上传不会覆盖旧清单指向的文件。发布清单 v2 和旧清单是两次写入，不具备跨文件事务：若发布中途失败，先检查两份清单。若 v2 已正确发布而旧清单写入失败，使用现有 `bootstrap` 操作从确认无误的 v2 重新生成旧清单，不要重传软件包。Linux 的 build 必须高于清单中现有 Linux build；要回退功能，应将修复或还原后的代码以更高版本和 build 发布。
+
 ## 安装与卸载
 
 ```bash

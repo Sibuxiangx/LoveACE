@@ -728,6 +728,10 @@
         function artifactAction(artifact, platform) {
             if (artifact.type === 'testflight') return '前往 TestFlight';
             if (artifact.type === 'web') return '打开网页版';
+            if (platform === 'linux') {
+                const actions = { deb: '下载 DEB', rpm: '下载 RPM', appimage: '下载 AppImage' };
+                return actions[artifact.type] || '下载 Linux 版';
+            }
             return PLATFORM_INFO[platform]?.action || '下载';
         }
 
@@ -740,6 +744,16 @@
                 .filter(Boolean)
                 .forEach(value => meta.append(element('span', null, value)));
             info.append(meta);
+            if (platform === 'linux') {
+                const descriptions = {
+                    deb: '适用于 Debian / Ubuntu',
+                    rpm: '适用于 Fedora / RHEL 系发行版',
+                    appimage: '便携版；需要系统 GTK 3、WebKitGTK 和 libsecret'
+                };
+                if (descriptions[artifact.type]) {
+                    info.append(element('p', 'artifact-meta', descriptions[artifact.type]));
+                }
+            }
 
             const link = element('a', 'download-button', artifactAction(artifact, platform));
             link.href = artifact.url;
@@ -862,11 +876,16 @@
                 manifest = data;
                 const available = Object.keys(PLATFORM_INFO).filter(platform => latestRelease(platform));
                 if (!available.length) throw new Error('当前没有可用客户端');
-                const detected = detectPlatform();
-                detectedPlatform = available.includes(detected) ? detected : available[0];
-                const current = latestRelease(detectedPlatform);
-                const build = current.build === null || current.build === undefined ? '' : ` · Build ${current.build}`;
-                document.getElementById('headline-version').textContent = `${PLATFORM_INFO[detectedPlatform].name} v${current.version}${build}`;
+                detectedPlatform = detectPlatform();
+                if (available.includes(detectedPlatform)) {
+                    const current = latestRelease(detectedPlatform);
+                    const build = current.build === null || current.build === undefined ? '' : ` · Build ${current.build}`;
+                    document.getElementById('headline-version').textContent = `${PLATFORM_INFO[detectedPlatform].name} v${current.version}${build}`;
+                } else {
+                    document.getElementById('headline-version').textContent = detectedPlatform
+                        ? `${PLATFORM_INFO[detectedPlatform].name} 暂无可下载版本`
+                        : '选择适合你的平台';
+                }
                 renderAnnouncements();
                 renderPlatforms(available);
                 renderChangelog(available);
