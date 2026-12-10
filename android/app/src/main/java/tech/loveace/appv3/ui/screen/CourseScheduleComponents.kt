@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
@@ -57,6 +58,7 @@ import tech.loveace.appv3.data.model.CourseScheduleRecord
 import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleOption
 import tech.loveace.appv3.data.service.CourseScheduleService.CourseScheduleQuery
 import tech.loveace.appv3.ui.designsystem.ExpressiveBottomSheet
+import tech.loveace.appv3.ui.designsystem.ExpressiveCard
 import tech.loveace.appv3.ui.designsystem.ExpressiveDropdownField
 import tech.loveace.appv3.ui.designsystem.ExpressiveLoadingIndicator
 import tech.loveace.appv3.ui.designsystem.ExpressivePillTag
@@ -544,13 +546,15 @@ internal fun CourseRecordRow(
     val schedule = record.scheduleDescription.ifEmpty { "时间待定" }
     val capacity = "余量 ${record.bkskyl ?: "-"} / 容量 ${record.bkskrl ?: "-"}"
     val hasRemaining = (record.bkskyl ?: 0) > 0
+    val remark = record.xkbz?.replace('\n', ' ')?.replace('\r', ' ')?.trim().orEmpty()
+    val subtitle = if (remark.isEmpty()) "$schedule\n$capacity" else "$schedule\n$capacity\n备注：$remark"
 
     ExpressiveSegmentedRow(
         index = index,
         count = count,
         title = record.kcm ?: "未知课程",
         overline = overline,
-        subtitle = "$schedule\n$capacity",
+        subtitle = subtitle,
         icon = Icons.Rounded.MenuBook,
         badgeShape = ExpressiveShapeKind.COOKIE_9,
         badgeTone = if (record.bkskyl != null && !hasRemaining) ExpressiveTone.NEUTRAL else ExpressiveTone.PRIMARY,
@@ -648,7 +652,41 @@ internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Un
 
             CourseDetailSection(title = "时间与地点", rows = scheduleItems)
             CourseDetailSection(title = "课程信息", rows = metaItems)
+            record.xkbz?.takeIf { it.isNotBlank() }?.let { remark ->
+                CourseRemarkCard(text = remark)
+            }
         }
+    }
+}
+
+/** 选课备注可能较长，单独用卡片承载，避免塞进两列信息行。 */
+@Composable
+private fun CourseRemarkCard(text: String) {
+    ExpressiveCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = ExpressiveTone.SECONDARY,
+        radius = 24.dp,
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "选课备注",
+                style = MaterialTheme.typography.titleSmallEmphasized,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

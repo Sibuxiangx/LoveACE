@@ -359,6 +359,7 @@ data class CourseScheduleRecord(
     val jxlm: String? = null,     // 教学楼名
     val jasm: String? = null,     // 教室名
     val mxbj: String? = null,     // 面向班级
+    val xkbz: String? = null,     // 选课备注
     val xss: Int? = null,         // 学生数
 ) {
     val classTimeStr: String?

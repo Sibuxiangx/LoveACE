@@ -151,6 +151,7 @@ class CourseScheduleService(private val connection: AUFEConnection) {
             jxlm = obj["jxlm"]?.jsonPrimitive?.contentOrNull,
             jasm = obj["jasm"]?.jsonPrimitive?.contentOrNull,
             mxbj = obj["mxbj"]?.jsonPrimitive?.contentOrNull,
+            xkbz = obj["xkbz"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() },
             xss = obj["xss"]?.jsonPrimitive?.intOrNull,
         )
     }
