@@ -41,8 +41,8 @@ android {
         applicationId = "tech.loveace.appv3"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10201
-        versionName = "1.2.1"
+        versionCode = 10202
+        versionName = "1.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "ANALYTICS_ENDPOINT", buildConfigString("https://analyst-api.linota.cn/v1/events"))
         buildConfigField("String", "ANALYTICS_API_KEY", buildConfigString(System.getenv("ANALYTICS_API_KEY") ?: ""))
