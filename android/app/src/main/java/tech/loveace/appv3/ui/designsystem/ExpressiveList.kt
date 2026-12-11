@@ -80,7 +80,7 @@ fun expressiveSegmentedShapes(
     index: Int,
     count: Int,
 ): ListItemShapes {
-    val outer = 24.dp
+    val outer = 20.dp
     val inner = 6.dp
     val shape = remember(index, count) {
         when {
@@ -150,6 +150,8 @@ fun ExpressiveSegmentedRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleMaxLines: Int = 4,
+    supportingContent: (@Composable () -> Unit)? = null,
     overline: String? = null,
     icon: ImageVector? = null,
     badgeShape: ExpressiveShapeKind = ExpressiveShapeKind.COOKIE_9,
@@ -175,7 +177,7 @@ fun ExpressiveSegmentedRow(
         {
             ExpressiveShapeBadge(
                 shape = badgeShape,
-                size = 42.dp,
+                size = 36.dp,
                 tone = badgeTone,
                 icon = it,
             )
@@ -191,7 +193,7 @@ fun ExpressiveSegmentedRow(
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -203,7 +205,7 @@ fun ExpressiveSegmentedRow(
         .fillMaxWidth()
         .graphicsLayer { alpha = if (dimmed) 0.56f else 1f }
 
-    val contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
 
     val titleSlot: @Composable () -> Unit = {
         Text(
@@ -214,12 +216,12 @@ fun ExpressiveSegmentedRow(
             overflow = TextOverflow.Ellipsis,
         )
     }
-    val subtitleSlot: (@Composable () -> Unit)? = subtitle?.let {
+    val subtitleSlot: (@Composable () -> Unit)? = supportingContent ?: subtitle?.let {
         {
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 3,
+                maxLines = subtitleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }

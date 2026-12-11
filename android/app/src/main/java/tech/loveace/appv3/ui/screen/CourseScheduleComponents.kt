@@ -545,19 +545,38 @@ internal fun CourseRecordRow(
     ).joinToString(" · ")
     val schedule = record.scheduleDescription.ifEmpty { "时间待定" }
     val capacity = "余量 ${record.bkskyl ?: "-"} / 容量 ${record.bkskrl ?: "-"}"
-    val hasRemaining = (record.bkskyl ?: 0) > 0
     val remark = record.xkbz?.replace('\n', ' ')?.replace('\r', ' ')?.trim().orEmpty()
-    val subtitle = if (remark.isEmpty()) "$schedule\n$capacity" else "$schedule\n$capacity\n备注：$remark"
 
     ExpressiveSegmentedRow(
         index = index,
         count = count,
         title = record.kcm ?: "未知课程",
         overline = overline,
-        subtitle = subtitle,
-        icon = Icons.Rounded.MenuBook,
-        badgeShape = ExpressiveShapeKind.COOKIE_9,
-        badgeTone = if (record.bkskyl != null && !hasRemaining) ExpressiveTone.NEUTRAL else ExpressiveTone.PRIMARY,
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = schedule,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = capacity,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (remark.isNotEmpty()) {
+                    Text(
+                        text = "备注：$remark",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
         trailingContent = {
             Column(
                 horizontalAlignment = Alignment.End,
@@ -650,11 +669,11 @@ internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Un
                 )
             }
 
-            CourseDetailSection(title = "时间与地点", rows = scheduleItems)
-            CourseDetailSection(title = "课程信息", rows = metaItems)
             record.xkbz?.takeIf { it.isNotBlank() }?.let { remark ->
                 CourseRemarkCard(text = remark)
             }
+            CourseDetailSection(title = "时间与地点", rows = scheduleItems)
+            CourseDetailSection(title = "课程信息", rows = metaItems)
         }
     }
 }

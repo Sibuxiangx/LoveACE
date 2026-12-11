@@ -102,9 +102,9 @@ fun ExpressiveCard(
     modifier: Modifier = Modifier,
     tone: ExpressiveTone = ExpressiveTone.SURFACE_LOW,
     filled: Boolean = false,
-    radius: Dp = 28.dp,
-    pressedRadius: Dp = 14.dp,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    radius: Dp = 22.dp,
+    pressedRadius: Dp = 12.dp,
+    contentPadding: PaddingValues = PaddingValues(14.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -146,10 +146,10 @@ fun ExpressiveCard(
  * 非对称或大圆角 Hero 卡片：用于首页绩点、余额、电量、学分总览等视觉锚点。
  */
 val HeroAsymmetricShape: Shape = RoundedCornerShape(
-    topStart = 28.dp,
-    topEnd = 56.dp,
-    bottomStart = 28.dp,
-    bottomEnd = 28.dp,
+    topStart = 22.dp,
+    topEnd = 40.dp,
+    bottomStart = 22.dp,
+    bottomEnd = 22.dp,
 )
 
 @Composable
@@ -158,7 +158,7 @@ fun HeroCard(
     tone: ExpressiveTone = ExpressiveTone.PRIMARY,
     filled: Boolean = true,
     shape: Shape = HeroAsymmetricShape,
-    contentPadding: PaddingValues = PaddingValues(22.dp),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -199,7 +199,7 @@ fun HeroCard(
 fun ExpressiveShapeBadge(
     shape: ExpressiveShapeKind,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 38.dp,
     tone: ExpressiveTone = ExpressiveTone.PRIMARY,
     filled: Boolean = false,
     containerColor: Color? = null,
@@ -243,28 +243,28 @@ fun ExpressivePillTag(
     tone: ExpressiveTone = ExpressiveTone.NEUTRAL,
     filled: Boolean = false,
     icon: ImageVector? = null,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = RoundedCornerShape(8.dp),
 ) {
     val (bg, fg) = expressiveToneColors(tone, filled)
     Row(
         modifier = modifier
             .clip(shape)
             .background(bg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(12.dp),
                 tint = fg,
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = fg,
             maxLines = 1,
@@ -286,15 +286,15 @@ fun ExpressiveCountBadge(
     val (bg, fg) = expressiveToneColors(tone, filled)
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 28.dp, minHeight = 28.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .defaultMinSize(minWidth = 24.dp, minHeight = 22.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 7.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = fg,
             textAlign = TextAlign.Center,

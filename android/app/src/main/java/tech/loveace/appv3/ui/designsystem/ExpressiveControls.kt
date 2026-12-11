@@ -84,7 +84,7 @@ fun ExpressiveIconAction(
     tone: ExpressiveTone = ExpressiveTone.SURFACE_HIGH,
     filled: Boolean = false,
     enabled: Boolean = true,
-    size: Dp = 40.dp,
+    size: Dp = 36.dp,
 ) {
     val (bg, fg) = expressiveToneColors(tone, filled)
     val haptics = rememberExpressiveHaptics()
@@ -110,7 +110,7 @@ fun ExpressiveIconAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
             tint = if (enabled) fg else fg.copy(alpha = 0.45f),
         )
     }
@@ -184,8 +184,8 @@ fun ExpressiveTopAppBar(
                     content = actions,
                 )
             },
-            collapsedHeight = if (!subtitle.isNullOrBlank()) 76.dp else 68.dp,
-            expandedHeight = if (!subtitle.isNullOrBlank()) 148.dp else 120.dp,
+            collapsedHeight = if (!subtitle.isNullOrBlank()) 68.dp else 60.dp,
+            expandedHeight = if (!subtitle.isNullOrBlank()) 124.dp else 104.dp,
             windowInsets = topBarInsets,
             colors = colors,
             scrollBehavior = scrollBehavior,
@@ -221,7 +221,7 @@ fun ExpressiveTopAppBar(
                     content = actions,
                 )
             },
-            expandedHeight = if (!subtitle.isNullOrBlank()) 72.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+            expandedHeight = if (!subtitle.isNullOrBlank()) 64.dp else 56.dp,
             windowInsets = topBarInsets,
             colors = colors,
             scrollBehavior = scrollBehavior,

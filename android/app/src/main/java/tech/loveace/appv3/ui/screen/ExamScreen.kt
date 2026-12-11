@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -500,18 +501,45 @@ private fun ExamSegmentedRow(
     val dateTimeLine = listOf(exam.examDate, exam.examTime)
         .filter { it.isNotBlank() }
         .joinToString("  ")
-    val detailLines = buildList {
-        if (dateTimeLine.isNotBlank()) add(dateTimeLine)
-        if (exam.examLocation.isNotBlank()) add("地点 · ${exam.examLocation}")
-        if (exam.note.isNotBlank()) add(exam.note)
-    }.joinToString("\n")
+    val hasSupporting = dateTimeLine.isNotBlank() || exam.examLocation.isNotBlank() || exam.note.isNotBlank()
 
     ExpressiveSegmentedRow(
         index = index,
         count = count,
         title = exam.courseName,
         overline = exam.examType.takeIf { it.isNotBlank() },
-        subtitle = detailLines.takeIf { it.isNotBlank() },
+        supportingContent = if (hasSupporting) {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (dateTimeLine.isNotBlank()) {
+                        Text(
+                            text = dateTimeLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (exam.examLocation.isNotBlank()) {
+                        Text(
+                            text = "地点 · ${exam.examLocation}",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (exam.note.isNotBlank()) {
+                        Text(
+                            text = exam.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        } else null,
         icon = meta.icon,
         badgeShape = meta.badgeShape,
         badgeTone = meta.tone,
