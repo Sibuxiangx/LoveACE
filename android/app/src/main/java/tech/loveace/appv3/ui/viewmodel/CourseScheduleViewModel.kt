@@ -29,20 +29,76 @@ data class CourseScheduleUiState(
     val error: String? = null,
     /** 追加页失败：列表底部重试 */
     val loadMoreError: String? = null,
-    val records: List<CourseScheduleRecord> = emptyList(),
+    /** 分组后的课程：同课程号 + 课序号为一节课，时段合并在组内 */
+    val groups: List<CourseScheduleGroup> = emptyList(),
+    /** 服务端返回的原始条数（合并前），用于翻页判断 */
+    val loadedRaw: Int = 0,
     val totalCount: Int = 0,
     val nextPage: Int = 1,
-    val selected: CourseScheduleRecord? = null,
+    val selected: CourseScheduleGroup? = null,
 ) {
     /** 还有未加载的页；加载中或已到末尾时为 false */
     val hasMore: Boolean
-        get() = !isLoading && records.isNotEmpty() && records.size < totalCount
+        get() = !isLoading && groups.isNotEmpty() && loadedRaw < totalCount
 }
 
-/** 开课记录的稳定键：同一课序同一时段视为同一条，用于翻页去重与 LazyColumn key */
+/** 同一节课的全部时段。课程级字段组内一致，取首条；时段按周几、节次排序。 */
+data class CourseScheduleGroup(
+    val id: String,
+    val slots: List<CourseScheduleRecord>,
+) {
+    val first: CourseScheduleRecord get() = slots.first()
+
+    /** 授课教师：组内去重后并列，如「甲、乙」 */
+    val teacherNames: String
+        get() = slots.mapNotNull { it.skjs?.takeIf { name -> name.isNotEmpty() } }.distinct().joinToString("、")
+}
+
+/** 开课记录的稳定键：同一课序同一时段视为同一条，用于精确去重 */
 internal fun courseRecordKey(record: CourseScheduleRecord): String =
     listOf(record.kch, record.kxh, record.skxq, record.skjc, record.cxjc, record.skzc, record.jxlm, record.jasm)
         .joinToString("|")
+
+/** 分组键：课程号与课序号都非空即同一节课；缺任一项的记录按自身时段键单独成组，不合并 */
+internal fun courseGroupId(record: CourseScheduleRecord): String {
+    val kch = record.kch
+    val kxh = record.kxh
+    return if (!kch.isNullOrEmpty() && !kxh.isNullOrEmpty()) "$kch\u0001$kxh" else "\u0002" + courseRecordKey(record)
+}
+
+private val SLOT_ORDER = compareBy<CourseScheduleRecord>(
+    { it.skxq ?: 0 },
+    { it.skjc ?: 0 },
+    { courseRecordKey(it) },
+)
+
+/**
+ * 把一页记录并入已有分组：精确重复（同 courseRecordKey）丢弃；同组追加时段并保持有序；新组接在末尾。
+ * 已显示的组保持位置，跨页的同一课只在原组里补充时段。
+ */
+internal fun mergeCourseGroups(
+    existing: List<CourseScheduleGroup>,
+    incoming: List<CourseScheduleRecord>,
+): List<CourseScheduleGroup> {
+    if (incoming.isEmpty()) return existing
+    val groups = existing.toMutableList()
+    val indexById = HashMap<String, Int>(groups.size * 2)
+    groups.forEachIndexed { i, group -> indexById[group.id] = i }
+    val seenSlots = existing.flatMapTo(HashSet<String>()) { group -> group.slots.map(::courseRecordKey) }
+    for (record in incoming) {
+        if (!seenSlots.add(courseRecordKey(record))) continue
+        val id = courseGroupId(record)
+        val index = indexById[id]
+        if (index == null) {
+            indexById[id] = groups.size
+            groups.add(CourseScheduleGroup(id, listOf(record)))
+        } else {
+            val group = groups[index]
+            groups[index] = group.copy(slots = (group.slots + record).sortedWith(SLOT_ORDER))
+        }
+    }
+    return groups
+}
 
 class CourseScheduleViewModel : ViewModel() {
     private var service: CourseScheduleService? = null
@@ -114,7 +170,8 @@ class CourseScheduleViewModel : ViewModel() {
                 isLoadingMore = false,
                 error = null,
                 loadMoreError = null,
-                records = emptyList(),
+                groups = emptyList(),
+                loadedRaw = 0,
                 totalCount = 0,
                 nextPage = 1,
                 selected = null,
@@ -133,8 +190,8 @@ class CourseScheduleViewModel : ViewModel() {
         job = viewModelScope.launch { requestPage(svc, query, page = current.nextPage, gen = gen) }
     }
 
-    fun select(record: CourseScheduleRecord) {
-        _uiState.update { it.copy(selected = record) }
+    fun select(group: CourseScheduleGroup) {
+        _uiState.update { it.copy(selected = group) }
     }
 
     fun dismissDetail() {
@@ -152,15 +209,16 @@ class CourseScheduleViewModel : ViewModel() {
         val data = result.data
         if (result.success && data != null) {
             _uiState.update { s ->
-                val merged = mergeRecords(s.records, data.records)
+                val loadedRaw = s.loadedRaw + data.records.size
                 // 服务端返回空页即已到末尾：收敛 totalCount，避免继续请求
-                val total = if (data.records.isEmpty()) merged.size else data.totalCount
+                val total = if (data.records.isEmpty()) loadedRaw else data.totalCount
                 s.copy(
                     isLoading = false,
                     isLoadingMore = false,
                     error = null,
                     loadMoreError = null,
-                    records = merged,
+                    groups = mergeCourseGroups(s.groups, data.records),
+                    loadedRaw = loadedRaw,
                     totalCount = total,
                     nextPage = page + 1,
                 )
@@ -172,18 +230,5 @@ class CourseScheduleViewModel : ViewModel() {
                 else s.copy(isLoadingMore = false, loadMoreError = message)
             }
         }
-    }
-
-    private fun mergeRecords(
-        existing: List<CourseScheduleRecord>,
-        incoming: List<CourseScheduleRecord>,
-    ): List<CourseScheduleRecord> {
-        if (incoming.isEmpty()) return existing
-        val seen = existing.mapTo(HashSet()) { courseRecordKey(it) }
-        val merged = existing.toMutableList()
-        for (record in incoming) {
-            if (seen.add(courseRecordKey(record))) merged.add(record)
-        }
-        return merged
     }
 }

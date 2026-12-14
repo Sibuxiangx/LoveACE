@@ -207,8 +207,8 @@ internal fun CourseScheduleScaffold(
         )
     }
 
-    state.selected?.let { record ->
-        CourseDetailSheet(record = record, onDismiss = vm::dismissDetail)
+    state.selected?.let { group ->
+        CourseDetailSheet(group = group, onDismiss = vm::dismissDetail)
     }
 }
 

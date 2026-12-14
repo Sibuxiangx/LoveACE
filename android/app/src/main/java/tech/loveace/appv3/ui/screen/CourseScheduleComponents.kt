@@ -74,9 +74,9 @@ import tech.loveace.appv3.ui.designsystem.SegmentedListSkeleton
 import tech.loveace.appv3.ui.designsystem.expressiveListBottomPadding
 import tech.loveace.appv3.ui.designsystem.expressiveSegmentedItems
 import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
+import tech.loveace.appv3.ui.viewmodel.CourseScheduleGroup
 import tech.loveace.appv3.ui.viewmodel.CourseScheduleUiState
 import tech.loveace.appv3.ui.viewmodel.CourseScheduleViewModel
-import tech.loveace.appv3.ui.viewmodel.courseRecordKey
 
 /** 上课星期：值 1..7，显示单字 */
 private val WEEKDAY_OPTIONS = listOf(
@@ -353,7 +353,7 @@ internal fun CourseResultsPane(
             AppliedFilterChipsRow(state = state)
             SegmentedListSkeleton(rows = 6)
         }
-        state.error != null && state.records.isEmpty() -> ExpressiveStateView(
+        state.error != null && state.groups.isEmpty() -> ExpressiveStateView(
             kind = ExpressiveStateKind.ERROR,
             title = "查询失败",
             description = state.error,
@@ -361,7 +361,7 @@ internal fun CourseResultsPane(
             onAction = vm::search,
             modifier = modifier,
         )
-        state.records.isEmpty() -> Column(
+        state.groups.isEmpty() -> Column(
             modifier = modifier.fillMaxSize(),
         ) {
             Box(Modifier.padding(horizontal = if (isWide) 4.dp else 16.dp, vertical = 12.dp)) {
@@ -448,7 +448,7 @@ private fun CourseResultList(
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
-                if (last >= vm.uiState.value.records.size - LOAD_MORE_THRESHOLD) vm.loadMore()
+                if (last >= vm.uiState.value.groups.size - LOAD_MORE_THRESHOLD) vm.loadMore()
             }
     }
 
@@ -473,20 +473,20 @@ private fun CourseResultList(
                 ExpressiveSectionHeader(
                     title = "查询结果",
                     count = state.totalCount,
-                    countText = "共 ${state.totalCount} 条",
+                    countText = "共 ${state.totalCount} 条记录 · 已加载 ${state.groups.size} 门课",
                     countTone = ExpressiveTone.PRIMARY,
                 )
             }
         }
         expressiveSegmentedItems(
-            items = state.records,
-            key = { _, record -> courseRecordKey(record) },
-        ) { index, count, record ->
-            CourseRecordRow(
+            items = state.groups,
+            key = { _, group -> group.id },
+        ) { index, count, group ->
+            CourseGroupRow(
                 index = index,
                 count = count,
-                record = record,
-                onClick = { vm.select(record) },
+                group = group,
+                onClick = { vm.select(group) },
             )
         }
         item(key = "footer") {
@@ -521,7 +521,7 @@ private fun ResultFooter(state: CourseScheduleUiState, vm: CourseScheduleViewMod
             }
             state.hasMore -> Spacer(Modifier.height(1.dp))
             else -> Text(
-                text = "已显示全部 ${state.records.size} 条",
+                text = "已显示全部 ${state.groups.size} 门课",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -529,37 +529,51 @@ private fun ResultFooter(state: CourseScheduleUiState, vm: CourseScheduleViewMod
     }
 }
 
-/** 分段列表项：课程名 + 教师/课序/校区 + 上课时间 + 余量容量 + 学分与余量胶囊 */
+/** 列表里每课最多展开的时段数，超出部分折叠为「另 N 个时段」 */
+private const val MAX_SHOWN_SLOTS = 2
+
+/** 分段列表项：一节课一行。课程名 → 教师 · 课序 · 校区（组内一致时）→ 各时段 → 余量容量 → 选课备注预览；右侧学分、时段数与余量胶囊 */
 @Composable
-internal fun CourseRecordRow(
+internal fun CourseGroupRow(
     index: Int,
     count: Int,
-    record: CourseScheduleRecord,
+    group: CourseScheduleGroup,
     onClick: () -> Unit,
 ) {
-    val campus = record.xqm ?: record.kkxqm
+    val first = group.first
+    val campus = group.slots.mapNotNull { it.xqm ?: it.kkxqm }.distinct().singleOrNull()
     val overline = listOfNotNull(
-        record.skjs ?: "教师待定",
-        "课序 ${record.kxh ?: "-"}",
+        group.teacherNames.ifEmpty { "教师待定" },
+        "课序 ${first.kxh ?: "-"}",
         campus,
     ).joinToString(" · ")
-    val schedule = record.scheduleDescription.ifEmpty { "时间待定" }
-    val capacity = "余量 ${record.bkskyl ?: "-"} / 容量 ${record.bkskrl ?: "-"}"
-    val remark = record.xkbz?.replace('\n', ' ')?.replace('\r', ' ')?.trim().orEmpty()
+    val shownSlots = group.slots.take(MAX_SHOWN_SLOTS)
+    val hiddenSlots = group.slots.size - shownSlots.size
+    val capacity = "余量 ${first.bkskyl ?: "-"} / 容量 ${first.bkskrl ?: "-"}"
+    val remark = first.xkbz?.replace('\n', ' ')?.replace('\r', ' ')?.trim().orEmpty()
 
     ExpressiveSegmentedRow(
         index = index,
         count = count,
-        title = record.kcm ?: "未知课程",
+        title = first.kcm ?: "未知课程",
         overline = overline,
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = schedule,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                shownSlots.forEach { slot ->
+                    Text(
+                        text = slot.scheduleDescription.ifEmpty { "时间待定" },
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (hiddenSlots > 0) {
+                    Text(
+                        text = "另 $hiddenSlots 个时段",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = capacity,
                     style = MaterialTheme.typography.bodySmall,
@@ -582,10 +596,13 @@ internal fun CourseRecordRow(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                record.xf?.let {
+                first.xf?.let {
                     ExpressivePillTag(text = "$it 学分", tone = ExpressiveTone.PRIMARY)
                 }
-                record.bkskyl?.let { remaining ->
+                if (group.slots.size > 1) {
+                    ExpressivePillTag(text = "${group.slots.size} 个时段", tone = ExpressiveTone.SECONDARY)
+                }
+                first.bkskyl?.let { remaining ->
                     ExpressivePillTag(
                         text = if (remaining > 0) "余 $remaining" else "已满",
                         tone = if (remaining > 0) ExpressiveTone.SUCCESS else ExpressiveTone.NEUTRAL,
@@ -598,28 +615,31 @@ internal fun CourseRecordRow(
     )
 }
 
-/** 第二层：点击列表项弹出的详情，数据已在列表项中，不再请求 */
+/** 时段行：星期、节次、周次、校区、教学楼、教室 */
+private fun slotItems(slot: CourseScheduleRecord): List<Pair<String, String?>> = listOf(
+    "上课星期" to slot.weekdayStr,
+    "上课节次" to slot.classTimeStr?.let { "第${it}节" },
+    "上课周次" to slot.zcsm,
+    "校区" to (slot.xqm ?: slot.kkxqm),
+    "教学楼" to slot.jxlm,
+    "教室" to slot.jasm,
+)
+
+/** 第二层：点击列表项弹出的详情，数据已在列表项中，不再请求。多个时段各自分节，课程信息只显示一次。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Unit) {
-    val hasRemaining = (record.bkskyl ?: 0) > 0
-    val scheduleItems = listOf(
-        "授课教师" to record.skjs,
-        "上课星期" to record.weekdayStr,
-        "上课节次" to record.classTimeStr?.let { "第${it}节" },
-        "上课周次" to (record.zcsm ?: record.skzc),
-        "校区" to (record.xqm ?: record.kkxqm),
-        "教学楼" to record.jxlm,
-        "教室" to record.jasm,
-    )
+internal fun CourseDetailSheet(group: CourseScheduleGroup, onDismiss: () -> Unit) {
+    val first = group.first
+    val hasRemaining = (first.bkskyl ?: 0) > 0
     val metaItems = listOf(
-        "课程类别" to record.kclbmc,
-        "开课院系" to record.kkxsjc,
-        "考试类型" to record.kslxmc,
-        "课容量 / 余量" to "${record.bkskrl ?: "-"} / ${record.bkskyl ?: "-"}",
-        "选课模式" to record.xkmssm,
-        "面向班级" to record.mxbj,
-        "学生数" to record.xss?.toString(),
+        "授课教师" to group.teacherNames,
+        "课程类别" to first.kclbmc,
+        "开课院系" to first.kkxsjc,
+        "考试类型" to first.kslxmc,
+        "课容量 / 余量" to "${first.bkskrl ?: "-"} / ${first.bkskyl ?: "-"}",
+        "选课模式" to first.xkmssm,
+        "面向班级" to first.mxbj,
+        "学生数" to first.xss?.toString(),
     )
 
     ExpressiveBottomSheet(onDismissRequest = onDismiss) {
@@ -644,13 +664,13 @@ internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Un
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = record.kcm ?: "未知课程",
+                        text = first.kcm ?: "未知课程",
                         style = MaterialTheme.typography.headlineSmallEmphasized,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "课程号 ${record.kch ?: "-"} · 课序 ${record.kxh ?: "-"}",
+                        text = "课程号 ${first.kch ?: "-"} · 课序 ${first.kxh ?: "-"}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -661,18 +681,23 @@ internal fun CourseDetailSheet(record: CourseScheduleRecord, onDismiss: () -> Un
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ExpressivePillTag(text = "${record.xf ?: "-"} 学分", tone = ExpressiveTone.PRIMARY)
-                ExpressivePillTag(text = "${record.xs ?: "-"} 学时", tone = ExpressiveTone.SECONDARY)
+                ExpressivePillTag(text = "${first.xf ?: "-"} 学分", tone = ExpressiveTone.PRIMARY)
+                ExpressivePillTag(text = "${first.xs ?: "-"} 学时", tone = ExpressiveTone.SECONDARY)
                 ExpressivePillTag(
-                    text = "余量 ${record.bkskyl ?: "-"} / ${record.bkskrl ?: "-"}",
+                    text = "余量 ${first.bkskyl ?: "-"} / ${first.bkskrl ?: "-"}",
                     tone = if (hasRemaining) ExpressiveTone.SUCCESS else ExpressiveTone.NEUTRAL,
                 )
             }
 
-            record.xkbz?.takeIf { it.isNotBlank() }?.let { remark ->
+            first.xkbz?.takeIf { it.isNotBlank() }?.let { remark ->
                 CourseRemarkCard(text = remark)
             }
-            CourseDetailSection(title = "时间与地点", rows = scheduleItems)
+            group.slots.forEachIndexed { index, slot ->
+                CourseDetailSection(
+                    title = if (group.slots.size > 1) "时段 ${index + 1}" else "时间与地点",
+                    rows = slotItems(slot),
+                )
+            }
             CourseDetailSection(title = "课程信息", rows = metaItems)
         }
     }
