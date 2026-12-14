@@ -11,17 +11,17 @@ final class CourseScheduleQueryViewModel {
     var draft = CourseScheduleQuery(termCode: "")
     private(set) var applied: CourseScheduleQuery?
 
-    // 结果
-    private(set) var records: [CourseScheduleRecord] = []
+    // 结果：同一节课（课程号 + 课序号）的时段合并为一组
+    private var table = CourseScheduleGroupTable()
+    var groups: [CourseScheduleGroup] { table.groups }
     private(set) var totalCount = 0
     private(set) var isLoadingPage = false
     private(set) var pageError: String?
 
     private var service: CourseScheduleService?
     private var nextPageNum = 1
-    /// 服务端返回的原始条数（去重前），用于判断是否还有下一页
+    /// 服务端返回的原始条数（合并前），用于判断是否还有下一页
     private var loadedRaw = 0
-    private var seenKeys: Set<String> = []
     /// 每次新查询递增；旧查询的翻页结果到达时丢弃
     private var generation = 0
 
@@ -44,7 +44,8 @@ final class CourseScheduleQueryViewModel {
         if let section = applied.startSection {
             parts.append("第 \(section) 节开始")
         }
-        parts.append("共 \(totalCount) 条")
+        parts.append("共 \(totalCount) 条记录")
+        parts.append("已加载 \(groups.count) 门课")
         return parts.joined(separator: " · ")
     }
 
@@ -73,8 +74,7 @@ final class CourseScheduleQueryViewModel {
         guard service != nil, !draft.termCode.isEmpty else { return }
         applied = draft
         generation += 1
-        records = []
-        seenKeys = []
+        table.removeAll()
         totalCount = 0
         loadedRaw = 0
         nextPageNum = 1
@@ -104,8 +104,8 @@ final class CourseScheduleQueryViewModel {
         nextPageNum += 1
         totalCount = page.totalCount
         loadedRaw += page.records.count
-        for record in page.records where seenKeys.insert(record.id).inserted {
-            records.append(record)
+        for record in page.records {
+            table.add(record)
         }
         if page.records.isEmpty {
             loadedRaw = totalCount

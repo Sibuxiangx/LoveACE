@@ -643,6 +643,8 @@ struct CourseScheduleRecord: Codable, Identifiable {
     let jasm: String?
     let mxbj: String?
     let xss: Int?
+    /// 选课备注：同一节课各时段相同，列表行与详情展示。
+    let xkbz: String?
 
     var classTimeStr: String? {
         guard let start = skjc, let dur = cxjc else { return nil }

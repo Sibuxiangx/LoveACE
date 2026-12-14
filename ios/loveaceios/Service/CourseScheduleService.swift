@@ -152,7 +152,16 @@ actor CourseScheduleService {
             zcsm: jsonText(obj["zcsm"]), kclbmc: jsonText(obj["kclbmc"]),
             xqm: jsonText(obj["xqm"]), jxlm: jsonText(obj["jxlm"]),
             jasm: jsonText(obj["jasm"]), mxbj: jsonText(obj["mxbj"]),
-            xss: jsonInt(obj["xss"])
+            xss: jsonInt(obj["xss"]),
+            xkbz: remarkText(obj["xkbz"])
         )
+    }
+
+    /// 选课备注：去掉首尾空白，空白视为无备注。
+    private static func remarkText(_ value: Any?) -> String? {
+        guard let text = jsonText(value)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return nil
+        }
+        return text
     }
 }
