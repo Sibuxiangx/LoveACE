@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "version": "1.1",
-  "build": 23,
+  "build": 24,
   "testflight_url": "https://testflight.apple.com/join/V2KrVbYZ",
   "title": "发现新版本",
-  "changelog": "彩带小工具 1.1（23）：新增「一站式服务」完整闭环（支持全校问题汇总检索与只读详情、文字与图片附件上报、服务端草稿保存/恢复/软删除及提交后撤回重填，直连学校官方服务大厅）。"
+  "changelog": "彩带小工具 1.1（24）：开课查询合并同一节课的多个时段，并展示选课备注；修复周次显示为位图的问题。"
 }
