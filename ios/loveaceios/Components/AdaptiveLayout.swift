@@ -6,10 +6,21 @@ private struct WideLayoutKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// 当前视图是否已位于外层 NavigationStack 内（例如从「更多」Tab 推入时）。
+/// 子页面据此避免再嵌套一层 NavigationStack。
+private struct InNavigationStackKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var wideLayout: Bool {
         get { self[WideLayoutKey.self] }
         set { self[WideLayoutKey.self] = newValue }
+    }
+
+    var inNavigationStack: Bool {
+        get { self[InNavigationStackKey.self] }
+        set { self[InNavigationStackKey.self] = newValue }
     }
 }
 

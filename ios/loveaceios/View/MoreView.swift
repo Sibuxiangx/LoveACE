@@ -45,6 +45,7 @@ struct MoreView: View {
             .searchable(text: $query, prompt: "搜索功能")
             .navigationTitle("更多功能")
         }
+        .environment(\.inNavigationStack, true)
     }
 
     private func rows(of items: [FeatureItem]) -> [[FeatureItem]] {
