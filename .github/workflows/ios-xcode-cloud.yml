@@ -90,7 +90,7 @@ jobs:
           set -e
 
           echo "$out" | jq . || echo "$out"
-          run_id="$(echo "$out" | jq -r '.buildRunID // .data.id // empty' 2>/dev/null || true)"
+          run_id="$(echo "$out" | jq -r '.buildRunId // .buildRunID // .data.id // empty' 2>/dev/null || true)"
           if [ -n "$run_id" ]; then
             echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
             echo "=== Actions ==="
