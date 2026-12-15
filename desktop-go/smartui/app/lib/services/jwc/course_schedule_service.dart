@@ -95,7 +95,10 @@ class CourseScheduleService {
     final idb = _idb!;
     CachedOfferings? cached;
     try {
-      cached = await idb.loadOfferings(termCode);
+      final loaded = await idb.loadOfferings(termCode);
+      if (loaded != null && loaded.records.isNotEmpty) {
+        cached = loaded;
+      }
     } catch (e) {
       LoggerService.warning('读取本地开课缓存失败', error: e);
     }
@@ -140,15 +143,17 @@ class CourseScheduleService {
             !retry.data!.notModified) {
           final fresh = retry.data!;
           final fetchedAt = fresh.fetchedAt ?? DateTime.now();
-          try {
-            await idb.saveOfferings(
-              termCode,
-              fetchedAt: fetchedAt,
-              etag: fresh.etag,
-              records: fresh.records,
-            );
-          } catch (e) {
-            LoggerService.warning('写入本地开课缓存失败', error: e);
+          if (fresh.records.isNotEmpty) {
+            try {
+              await idb.saveOfferings(
+                termCode,
+                fetchedAt: fetchedAt,
+                etag: fresh.etag,
+                records: fresh.records,
+              );
+            } catch (e) {
+              LoggerService.warning('写入本地开课缓存失败', error: e);
+            }
           }
           return UniResponse.success(
             CourseOfferings(
@@ -164,15 +169,17 @@ class CourseScheduleService {
       }
 
       final fetchedAt = result.fetchedAt ?? DateTime.now();
-      try {
-        await idb.saveOfferings(
-          termCode,
-          fetchedAt: fetchedAt,
-          etag: result.etag,
-          records: result.records,
-        );
-      } catch (e) {
-        LoggerService.warning('写入本地开课缓存失败', error: e);
+      if (result.records.isNotEmpty) {
+        try {
+          await idb.saveOfferings(
+            termCode,
+            fetchedAt: fetchedAt,
+            etag: result.etag,
+            records: result.records,
+          );
+        } catch (e) {
+          LoggerService.warning('写入本地开课缓存失败', error: e);
+        }
       }
       return UniResponse.success(
         CourseOfferings(fetchedAt: fetchedAt, records: result.records),
