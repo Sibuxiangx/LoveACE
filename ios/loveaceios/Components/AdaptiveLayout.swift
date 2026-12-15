@@ -24,19 +24,6 @@ extension EnvironmentValues {
     }
 }
 
-private struct InNavigationStackKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// 当前页面是否已位于父级 NavigationStack 中（如「更多」页的 NavigationLink 目标）。
-    /// 为 true 时页面不应再自建第二层 NavigationStack。
-    var inNavigationStack: Bool {
-        get { self[InNavigationStackKey.self] }
-        set { self[InNavigationStackKey.self] = newValue }
-    }
-}
-
 extension View {
     /// 限制内容的阅读宽度并居中。内容宽度不足时不起作用（iPhone 竖屏）。
     func readableWidth(_ maxWidth: CGFloat) -> some View {
