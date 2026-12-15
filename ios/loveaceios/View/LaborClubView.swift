@@ -429,16 +429,22 @@ import Vision
 struct LaborScanSheet: View {
     @Bindable var vm: LaborClubViewModel
     @Binding var isPresented: Bool
+    @State private var cameraStatus: CameraPermissionStatus = .checking
     @State private var qrInput = ""
     @State private var scannedCode: String?
 
-    private var isScannerAvailable: Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
-    }
-
     var body: some View {
         NavigationStack {
-            if isScannerAvailable {
+            if cameraStatus == .checking {
+                ProgressView("正在准备相机…")
+                    .navigationTitle("扫码签到")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("取消") { isPresented = false }
+                        }
+                    }
+            } else if cameraStatus == .authorized {
                 ZStack(alignment: .bottom) {
                     QRScannerView { code in
                         guard scannedCode == nil else { return }
@@ -495,7 +501,9 @@ struct LaborScanSheet: View {
                 }
             }
         }
+        .task {
+            cameraStatus = await CameraPermissionHelper.resolveAndRequestIfNeeded()
+        }
     }
 }
-
 

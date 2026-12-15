@@ -10,7 +10,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>需要蓝牙权限来连接宿舍门锁</string>
 	<key>NSCameraUsageDescription</key>
-	<string>需要相机权限来扫描二维码签到</string>
+	<string>需要相机权限以扫描二维码完成签到或网页端授权登录</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSSupportsLiveActivities</key>

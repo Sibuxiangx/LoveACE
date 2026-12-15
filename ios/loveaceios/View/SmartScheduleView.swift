@@ -309,20 +309,26 @@ struct SmartScheduleView: View {
 private struct SmartScheduleScanSheet: View {
     let onScanned: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var cameraStatus: CameraPermissionStatus = .checking
     @State private var manualMode = false
     @State private var manualText = ""
-
-    private var isScannerAvailable: Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
-    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if isScannerAvailable && !manualMode {
-                    scannerView
-                } else {
+                if manualMode {
                     manualPasteView
+                } else {
+                    switch cameraStatus {
+                    case .checking:
+                        ProgressView("正在准备相机…")
+                    case .authorized:
+                        scannerView
+                    case .denied:
+                        cameraDeniedView
+                    case .unsupported:
+                        manualPasteView
+                    }
                 }
             }
             .navigationTitle("扫码授权登录")
@@ -332,6 +338,43 @@ private struct SmartScheduleScanSheet: View {
                     Button("取消") { dismiss() }
                 }
             }
+            .task {
+                cameraStatus = await CameraPermissionHelper.resolveAndRequestIfNeeded()
+            }
+        }
+    }
+
+    private var cameraDeniedView: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 52))
+                .foregroundStyle(Color.indigo.gradient)
+                .padding(.top, 32)
+            Text("需要相机权限")
+                .font(.title3.bold())
+            Text("请在系统设置中允许「彩带小工具」使用相机，用于扫描电脑网页端的智能排课二维码。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            } label: {
+                Text("前往系统设置开启")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+            }
+            .compatGlassProminentButtonStyle()
+            .tint(.indigo)
+            .padding(.horizontal, 24)
+            Button("改为手动粘贴链接") {
+                manualMode = true
+            }
+            .font(.subheadline)
+            Spacer()
         }
     }
 
@@ -373,9 +416,9 @@ private struct SmartScheduleScanSheet: View {
                 .padding(.top, 32)
             Text("手动粘贴二维码链接")
                 .font(.title3.bold())
-            Text(isScannerAvailable
+            Text(cameraStatus == .authorized
                  ? "请粘贴电脑网页端二维码下方或复制出的授权链接（loveace://auth/qr?...）"
-                 : "当前设备不支持相机扫码，请粘贴电脑网页端二维码包含的授权链接（loveace://auth/qr?...）")
+                 : "请粘贴电脑网页端二维码包含的授权链接（loveace://auth/qr?...）")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -401,7 +444,7 @@ private struct SmartScheduleScanSheet: View {
             .tint(.indigo)
             .disabled(manualText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .padding(.horizontal, 24)
-            if isScannerAvailable {
+            if cameraStatus == .authorized {
                 Button("返回扫码") { manualMode = false }
                     .font(.subheadline)
             }
