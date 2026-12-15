@@ -325,6 +325,7 @@ final class AuthViewModel {
         return input == creds.password || input == creds.ecPassword
     }
 
+    func getActiveCredentials() -> UserCredentials? { credentialStore.load() }
     func getRememberedCredentials() -> UserCredentials? { credentialStore.loadRemembered() }
     func clearSavedCredentials() { credentialStore.clear(); credentialStore.clearRemembered() }
 

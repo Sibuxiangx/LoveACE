@@ -28,6 +28,7 @@ enum AppCatalog {
             FeatureItem(title: "培养方案", icon: "chart.bar.doc.horizontal.fill", tint: .mint, tag: "plan"),
             FeatureItem(title: "教师评价", icon: "checklist.checked", tint: .purple, tag: "teacherEvaluation"),
             FeatureItem(title: "开课查询", icon: "book.closed.fill", tint: .indigo, tag: "courseSchedule"),
+            FeatureItem(title: "智能排课", icon: "calendar.badge.plus", tint: .indigo, tag: "smartSchedule"),
             FeatureItem(title: "空教室", icon: "building.2.fill", tint: .cyan, tag: "freeClassroom"),
         ]),
         FeatureSection(title: "校园生活", systemImage: "building.columns.fill", items: [
@@ -62,6 +63,7 @@ enum AppCatalog {
         case "competition": CompetitionView()
         case "labor": LaborClubView()
         case "courseSchedule": CourseScheduleQueryView()
+        case "smartSchedule": SmartScheduleView()
         case "freeClassroom": FreeClassroomView()
         case "accessRecords": AccessRecordsView()
         case "borrowing": BorrowingView()

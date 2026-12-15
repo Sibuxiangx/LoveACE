@@ -28,7 +28,7 @@ struct MoreView: View {
                             ForEach(pairs.indices, id: \.self) { index in
                                 HStack(spacing: 12) {
                                     ForEach(pairs[index]) { item in
-                                        NavigationLink { AppCatalog.destinationView(for: item.tag) } label: {
+                                        NavigationLink { AppCatalog.destinationView(for: item.tag).environment(\.inNavigationStack, true) } label: {
                                             FeatureCard(title: item.title, icon: item.icon, tint: item.tint)
                                         }
                                         .buttonStyle(.plain)
