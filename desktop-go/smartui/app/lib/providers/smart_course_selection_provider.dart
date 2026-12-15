@@ -460,16 +460,9 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       // 2. 加载持久化数据
       await _loadPersistedData(userId);
 
-      // 3. 如果没有选中学期，默认选择第一个（当前学期）
+      // 3. 如果没有选中学期，默认选择列表首项（若已开放下学期预排课则优先下学期，否则为当前学期）
       if (_selectedTermCode == null && _termList!.isNotEmpty) {
-        TermItem? currentTerm;
-        for (final term in _termList!) {
-          if (term.isCurrent) {
-            currentTerm = term;
-            break;
-          }
-        }
-        _selectedTermCode = (currentTerm ?? _termList!.first).termCode;
+        _selectedTermCode = _termList!.first.termCode;
       }
 
       if (_webIdb != null && _selectedTermCode != null) {
