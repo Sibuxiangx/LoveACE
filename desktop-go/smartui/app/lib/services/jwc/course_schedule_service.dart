@@ -19,10 +19,19 @@ class ScheduleTermItem {
 }
 
 class CourseOfferings {
-  CourseOfferings({required this.fetchedAt, required this.records});
+  CourseOfferings({
+    required this.fetchedAt,
+    required this.records,
+    this.stale = false,
+    this.capacityMayBeStale = false,
+    this.manualOnly = false,
+  });
 
   final DateTime fetchedAt;
   final List<CourseScheduleRecord> records;
+  final bool stale;
+  final bool capacityMayBeStale;
+  final bool manualOnly;
 
   factory CourseOfferings.fromJson(Map<String, dynamic> json) {
     return CourseOfferings(
@@ -116,6 +125,9 @@ class CourseScheduleService {
             CourseOfferings(
               fetchedAt: cached.fetchedAt,
               records: cached.records,
+              stale: true,
+              capacityMayBeStale: true,
+              manualOnly: true,
             ),
             message: '使用本地缓存',
           );
@@ -134,10 +146,13 @@ class CourseScheduleService {
             CourseOfferings(
               fetchedAt: cached.fetchedAt,
               records: cached.records,
+              stale: true,
+              capacityMayBeStale: true,
+              manualOnly: true,
             ),
           );
         }
-        final retry = await api.getOfferings(termCode, forceRefresh: true);
+        final retry = await api.getOfferings(termCode, forceRefresh: false);
         if (retry.success &&
             retry.data != null &&
             !retry.data!.notModified) {
@@ -159,6 +174,9 @@ class CourseScheduleService {
             CourseOfferings(
               fetchedAt: fetchedAt,
               records: fresh.records,
+              stale: fresh.stale,
+              capacityMayBeStale: fresh.capacityMayBeStale || fresh.stale,
+              manualOnly: fresh.manualOnly,
             ),
           );
         }
@@ -182,7 +200,13 @@ class CourseScheduleService {
         }
       }
       return UniResponse.success(
-        CourseOfferings(fetchedAt: fetchedAt, records: result.records),
+        CourseOfferings(
+          fetchedAt: fetchedAt,
+          records: result.records,
+          stale: result.stale,
+          capacityMayBeStale: result.capacityMayBeStale || result.stale,
+          manualOnly: result.manualOnly,
+        ),
       );
     } catch (e) {
       LoggerService.error('获取开课数据失败', error: e);
@@ -191,6 +215,9 @@ class CourseScheduleService {
           CourseOfferings(
             fetchedAt: cached.fetchedAt,
             records: cached.records,
+            stale: true,
+            capacityMayBeStale: true,
+            manualOnly: true,
           ),
           message: '使用本地缓存',
         );

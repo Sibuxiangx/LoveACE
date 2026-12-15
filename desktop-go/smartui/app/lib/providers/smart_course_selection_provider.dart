@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/app_config.dart';
 import '../models/jwc/course_schedule_record.dart';
 import '../models/jwc/plan_category.dart';
 import '../models/jwc/plan_completion_info.dart';
@@ -180,8 +181,15 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
   int? get selectedSession => _selectedSession;
   bool get usingClassCurriculum => _usingClassCurriculum;
   String? get classCurriculumName => _classCurriculumName;
+  bool _offeringsCapacityMayBeStale = false;
+  bool _offeringsRefreshDisabled = false;
+
   bool get isOfflineMode => _isOfflineMode;
   bool get isStaleData => _isStaleData;
+  bool get offeringsCapacityMayBeStale =>
+      _offeringsCapacityMayBeStale || (AppConfig.isWeb && _isStaleData);
+  bool get offeringsRefreshDisabled =>
+      AppConfig.isWeb || _offeringsRefreshDisabled;
   int popularityFor(String courseKey) => _popularityCounts[courseKey] ?? 0;
 
   /// 开课数据刷新时间
@@ -994,6 +1002,13 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
     }
 
     final offerings = response.data!;
+    if (offerings.stale || offerings.capacityMayBeStale) {
+      _offeringsCapacityMayBeStale = true;
+      _isStaleData = true;
+    } else {
+      _offeringsCapacityMayBeStale = false;
+    }
+    _offeringsRefreshDisabled = offerings.manualOnly || AppConfig.isWeb;
     LoggerService.info('📊 共 ${offerings.records.length} 条开课记录');
     return offerings;
   }
@@ -1074,6 +1089,7 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
   /// 刷新开课数据
   Future<void> refreshCourseData(String userId) async {
     if (_selectedTermCode == null) return;
+    if (offeringsRefreshDisabled) return;
 
     _state = SmartCourseSelectionState.loading;
     notifyListeners();

@@ -120,6 +120,8 @@ class CourseOfferingsResult {
     this.etag = '',
     this.stale = false,
     this.source = '',
+    this.capacityMayBeStale = false,
+    this.manualOnly = false,
   });
 
   final bool notModified;
@@ -128,6 +130,8 @@ class CourseOfferingsResult {
   final String etag;
   final bool stale;
   final String source;
+  final bool capacityMayBeStale;
+  final bool manualOnly;
 }
 
 class StudentScheduleResult {
@@ -720,13 +724,20 @@ class WebApiClient {
       }
       final etag = response.headers['etag'] ?? (map['etag'] as String? ?? '');
       final meta = _metaOf(response);
+      final stale = (meta['stale'] as bool?) ?? false;
+      final source = (meta['source'] as String?) ?? '';
+      final capacityMayBeStale =
+          (map['capacity_may_be_stale'] as bool?) ?? (stale || source == 'pinned');
+      final manualOnly = (map['manual_only'] as bool?) ?? false;
       return UniResponse.success(
         CourseOfferingsResult(
           records: records,
           fetchedAt: fetchedAt,
           etag: etag,
-          stale: (meta['stale'] as bool?) ?? false,
-          source: (meta['source'] as String?) ?? '',
+          stale: stale,
+          source: source,
+          capacityMayBeStale: capacityMayBeStale,
+          manualOnly: manualOnly,
         ),
       );
     } catch (e) {

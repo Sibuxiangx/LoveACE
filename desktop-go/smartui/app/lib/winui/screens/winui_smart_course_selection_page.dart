@@ -426,6 +426,7 @@ class _WinUISmartCourseSelectionPageState
     }
 
     final offlineBlocked = AppConfig.isWeb && provider.isOfflineMode;
+    final refreshDisabled = provider.offeringsRefreshDisabled;
     final loadingBlocked =
         provider.state == SmartCourseSelectionState.loading ||
         offlineBlocked;
@@ -433,10 +434,17 @@ class _WinUISmartCourseSelectionPageState
     items.add(
       CommandBarButton(
         icon: const Icon(FluentIcons.refresh),
-        label: offlineBlocked
+        label: refreshDisabled
+            ? const Tooltip(
+                message: '开课数据由服务端统一固定维护，已禁用手动刷新',
+                child: Text('刷新开课数据'),
+              )
+            : offlineBlocked
             ? const Tooltip(message: '离线缓存模式不可用', child: Text('刷新开课数据'))
             : const Text('刷新开课数据'),
-        onPressed: loadingBlocked ? null : _refreshCourseData,
+        onPressed: (loadingBlocked || refreshDisabled)
+            ? null
+            : _refreshCourseData,
       ),
     );
 
@@ -1024,6 +1032,18 @@ class _WinUISmartCourseSelectionPageState
               color: theme.inactiveColor,
             ),
           ),
+          if (provider.offeringsCapacityMayBeStale ||
+              (AppConfig.isWeb && provider.courseDataRefreshTime != null)) ...[
+            const SizedBox(width: 8),
+            Tooltip(
+              message: '当前使用服务端固定/缓存的开课基准数据，课程列表基本不变，但课余量可能已失效，请以教务系统实际余量为准',
+              child: _buildWebBadge(
+                context,
+                '课余量可能失效（仅供参考）',
+                Colors.orange,
+              ),
+            ),
+          ],
           if (AppConfig.isWeb) ...[
             const SizedBox(width: 12),
             Consumer<AuthProvider>(
@@ -2019,7 +2039,9 @@ class _WinUISmartCourseSelectionPageState
           _buildDetailRow(
             context,
             '容量',
-            '${course.bkskrl ?? 0} / 余量: ${_getActualCapacity(course)}',
+            provider.offeringsCapacityMayBeStale || AppConfig.isWeb
+                ? '${course.bkskrl ?? 0} / 余量: ${_getActualCapacity(course)}（可能失效，仅供参考）'
+                : '${course.bkskrl ?? 0} / 余量: ${_getActualCapacity(course)}',
           ),
           // 选课限制说明
           if (course.xkxzsm != null && course.xkxzsm!.trim().isNotEmpty)
