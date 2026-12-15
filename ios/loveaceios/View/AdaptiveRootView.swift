@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 根导航选中项。底部 Tab 与侧栏共用，横竖屏切换时保持同一页面。
 enum AppDestination: Hashable {
@@ -11,11 +12,34 @@ enum AppDestination: Hashable {
 
 /// 横屏（iPad）用侧栏，竖屏（iPad 与 iPhone）用底部 Tab 栏
 struct AdaptiveRootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection: AppDestination = .home
+    @State private var isLandscape = false
+
+    /// 仅 iPad 常规宽屏且横屏时使用侧栏；iPhone 与竖屏/窄分屏始终保持底部 Tab 栏。
+    private var useSidebarLayout: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad
+            && horizontalSizeClass == .regular
+            && isLandscape
+    }
 
     var body: some View {
-        GeometryReader { geo in
-            if geo.size.width > geo.size.height {
+        ZStack {
+            // 在忽略键盘安全区的独立背景层测量窗口宽高比：
+            // 避免弹键盘压缩高度时误判为横屏而销毁 TabView / 导航栈 / 弹窗，同时保留子页面正常的避让键盘行为。
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Color.clear
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.size.width > proxy.size.height
+                    } action: { newValue in
+                        isLandscape = newValue
+                    }
+            }
+
+            if useSidebarLayout {
                 sidebarLayout
                     .environment(\.wideLayout, true)
             } else {

@@ -3,12 +3,17 @@ import SwiftUI
 /// 开课查询：没有搜索框，条件全部在右上角"筛选"里设置；结果分页加载，同一节课的多个时段合并为一行。
 struct CourseScheduleQueryView: View {
     @Environment(AuthViewModel.self) private var authVM
+    @Environment(\.inNavigationStack) private var inNavigationStack
     @State private var vm = CourseScheduleQueryViewModel()
     @State private var showFilters = false
     @State private var selected: CourseScheduleGroup?
 
     var body: some View {
-        NavigationStack { page }
+        if inNavigationStack {
+            page
+        } else {
+            NavigationStack { page }
+        }
     }
 
     private var page: some View {
