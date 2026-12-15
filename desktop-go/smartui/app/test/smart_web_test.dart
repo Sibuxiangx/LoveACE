@@ -11,6 +11,7 @@ import 'package:smart_ui/models/jwc/course_schedule_record.dart';
 import 'package:smart_ui/providers/smart_course_selection_provider.dart';
 import 'package:smart_ui/services/jwc/jwc_service.dart';
 import 'package:smart_ui/services/web/web_api_client.dart';
+import 'package:smart_ui/services/web/web_fullscreen.dart';
 import 'package:smart_ui/services/web/web_idb_store.dart';
 
 CourseScheduleRecord _record({
@@ -363,6 +364,14 @@ void main() {
       expect(provider.checkConflict(nonConflicting), isFalse);
 
       provider.dispose();
+    });
+
+    test('non-web fullscreen helper stub is safe no-op', () async {
+      expect(isWebFullscreen(), isFalse);
+      expect(isWebFullscreenSupported(), isFalse);
+      expect(await toggleWebFullscreen(), isFalse);
+      final unsub = subscribeWebFullscreenChange((_) {});
+      unsub();
     });
   });
 }

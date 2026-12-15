@@ -17,6 +17,7 @@ import '../widgets/winui_loading.dart';
 import '../widgets/winui_empty_state.dart';
 import '../mixins/user_scope_data_loader.dart';
 import '../widgets/smart_web_overlays.dart';
+import '../../services/web/web_fullscreen.dart';
 import '../../services/web/web_reload.dart';
 import '../../utils/credit_format.dart';
 import '../../utils/schedule_spans.dart';
@@ -264,15 +265,48 @@ class _WinUISmartCourseSelectionPageState
   int? _focusedBlock;
 
   bool _optionalUpdateDismissed = false;
+  bool _isFullscreen = false;
+  void Function()? _unsubscribeFullscreen;
 
   @override
   void initState() {
     super.initState();
     if (AppConfig.isWeb) {
+      _isFullscreen = isWebFullscreen();
+      _unsubscribeFullscreen = subscribeWebFullscreenChange((fs) {
+        if (!mounted) return;
+        setState(() => _isFullscreen = fs);
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ensureFirstUseNoticeAcknowledged(context);
       });
+    }
+  }
+
+  @override
+  void dispose() {
+    _unsubscribeFullscreen?.call();
+    super.dispose();
+  }
+
+  Future<void> _toggleFullscreen() async {
+    final ok = await toggleWebFullscreen();
+    if (!mounted) return;
+    setState(() => _isFullscreen = isWebFullscreen());
+    if (!ok) {
+      await displayInfoBar(
+        context,
+        builder: (context, close) => InfoBar(
+          title: const Text('当前浏览器暂不支持一键全屏'),
+          content: const Text('可按 F11（或浏览器菜单 → 全屏 / 添加到主屏幕）获得完整视野。'),
+          severity: InfoBarSeverity.info,
+          action: IconButton(
+            icon: const Icon(FluentIcons.clear),
+            onPressed: close,
+          ),
+        ),
+      );
     }
   }
 
@@ -436,6 +470,17 @@ class _WinUISmartCourseSelectionPageState
 
     if (AppConfig.isWeb) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      items.add(
+        CommandBarButton(
+          icon: Icon(
+            _isFullscreen
+                ? FluentIcons.back_to_window
+                : FluentIcons.full_screen,
+          ),
+          label: Text(_isFullscreen ? '退出全屏' : '全屏'),
+          onPressed: _toggleFullscreen,
+        ),
+      );
       items.add(
         CommandBarButton(
           icon: const Icon(FluentIcons.help),
@@ -1977,17 +2022,17 @@ class _WinUISmartCourseSelectionPageState
             '${course.bkskrl ?? 0} / 余量: ${_getActualCapacity(course)}',
           ),
           // 选课限制说明
-          if (course.xkxzsm != null && course.xkxzsm!.isNotEmpty)
-            _buildDetailRow(context, '选课限制', course.xkxzsm!),
+          if (course.xkxzsm != null && course.xkxzsm!.trim().isNotEmpty)
+            _buildDetailRow(context, '选课限制', course.xkxzsm!.trim()),
           // 选课控制说明
-          if (course.xkkzsm != null && course.xkkzsm!.isNotEmpty)
-            _buildDetailRow(context, '选课控制', course.xkkzsm!),
+          if (course.xkkzsm != null && course.xkkzsm!.trim().isNotEmpty)
+            _buildDetailRow(context, '选课控制', course.xkkzsm!.trim()),
           // 面向班级
-          if (course.mxbj != null && course.mxbj!.isNotEmpty)
-            _buildDetailRow(context, '面向班级', course.mxbj!),
+          if (course.mxbj != null && course.mxbj!.trim().isNotEmpty)
+            _buildDetailRow(context, '面向班级', course.mxbj!.trim()),
           const SizedBox(height: 8),
           // 选课备注（单独显示，可能较长）
-          if (course.xkbz != null && course.xkbz!.isNotEmpty)
+          if (course.xkbz != null && course.xkbz!.trim().isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(8),

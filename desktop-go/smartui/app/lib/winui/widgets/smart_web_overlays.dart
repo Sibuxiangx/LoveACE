@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/app_config.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/web/web_fullscreen.dart';
 import '../../services/web/web_reload.dart';
 
 const String kSmartWebDisclaimerAckKey = 'smart_web_disclaimer_ack_v1';
@@ -232,8 +233,10 @@ class QrLoginView extends StatelessWidget {
 
         return Container(
           color: isDark ? const Color(0xFF202020) : const Color(0xFFF3F3F3),
-          alignment: Alignment.center,
-          child: SingleChildScrollView(
+          child: Stack(
+            children: [
+              Center(
+                child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -365,6 +368,14 @@ class QrLoginView extends StatelessWidget {
               ),
             ),
           ),
+        ),
+              const Positioned(
+                top: 16,
+                right: 16,
+                child: _WebFullscreenToggleButton(),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -419,6 +430,61 @@ class ForceUpdateOverlay extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _WebFullscreenToggleButton extends StatefulWidget {
+  const _WebFullscreenToggleButton();
+
+  @override
+  State<_WebFullscreenToggleButton> createState() =>
+      _WebFullscreenToggleButtonState();
+}
+
+class _WebFullscreenToggleButtonState
+    extends State<_WebFullscreenToggleButton> {
+  bool _isFullscreen = false;
+  void Function()? _unsubscribe;
+
+  @override
+  void initState() {
+    super.initState();
+    _isFullscreen = isWebFullscreen();
+    _unsubscribe = subscribeWebFullscreenChange((fs) {
+      if (!mounted) return;
+      setState(() => _isFullscreen = fs);
+    });
+  }
+
+  @override
+  void dispose() {
+    _unsubscribe?.call();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Button(
+      onPressed: () async {
+        await toggleWebFullscreen();
+        if (mounted) {
+          setState(() => _isFullscreen = isWebFullscreen());
+        }
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _isFullscreen
+                ? FluentIcons.back_to_window
+                : FluentIcons.full_screen,
+            size: 14,
+          ),
+          const SizedBox(width: 6),
+          Text(_isFullscreen ? '退出全屏' : '全屏'),
+        ],
+      ),
     );
   }
 }
