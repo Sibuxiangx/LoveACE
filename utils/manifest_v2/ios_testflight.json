@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "version": "1.1",
-  "build": 25,
+  "build": 26,
   "testflight_url": "https://testflight.apple.com/join/V2KrVbYZ",
   "title": "发现新版本",
-  "changelog": "彩带小工具 1.1（25）：新增「智能排课」网页端扫码加密授权登录入口；修复「开课查询」筛选输入弹出键盘时闪回菜单页的问题。"
+  "changelog": "彩带小工具 1.1（26）：新增「智能排课」网页端扫码加密授权登录入口；修复「开课查询」筛选输入弹出键盘闪回菜单页及扫码前主动请求相机权限的问题。"
 }
