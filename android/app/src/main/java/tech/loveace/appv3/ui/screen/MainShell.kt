@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.School
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
@@ -189,6 +191,7 @@ private enum class WideDestination(
     FREE_CLASSROOM("空闲教室", Icons.Filled.Place, Icons.Outlined.Place, trackFeature = true),
     PLAN("培养方案", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, trackFeature = true),
     EVALUATION("自动评教", Icons.Filled.RateReview, Icons.Outlined.RateReview, trackFeature = true),
+    SMART_SCHEDULE("智能排课", Icons.Filled.QrCodeScanner, Icons.Outlined.QrCodeScanner, trackFeature = true),
     YKT("一卡通", Icons.Filled.CreditCard, Icons.Outlined.CreditCard, section = "校园生活", trackFeature = true),
     ELECTRICITY("电费查询", Icons.Filled.ElectricBolt, Icons.Outlined.ElectricBolt, trackFeature = true),
     ACCESS("门禁查询", Icons.Filled.MeetingRoom, Icons.Outlined.MeetingRoom, trackFeature = true),
@@ -600,6 +603,7 @@ private fun WideShell(
             is FreeClassroomRoute -> selected = WideDestination.FREE_CLASSROOM
             is PlanRoute -> selected = WideDestination.PLAN
             is TeacherEvaluationRoute -> selected = WideDestination.EVALUATION
+            is SmartScheduleRoute -> selected = WideDestination.SMART_SCHEDULE
             is ElectricityRoute -> selected = WideDestination.ELECTRICITY
             is AccessRecordsRoute -> selected = WideDestination.ACCESS
             is BorrowingRoute -> selected = WideDestination.BORROWING
@@ -745,6 +749,11 @@ private fun WideShell(
                     WideDestination.FREE_CLASSROOM -> FreeClassroomScreen(authViewModel, onBack = null)
                     WideDestination.PLAN -> PlanScreen(authViewModel, onBack = null)
                     WideDestination.EVALUATION -> TeacherEvaluationScreen(authViewModel, onBack = null)
+                    WideDestination.SMART_SCHEDULE -> SmartScheduleScreen(
+                        authViewModel = authViewModel,
+                        onBack = null,
+                        onNavigateToScan = { onNavigateToDetail(SmartQRScanRoute) },
+                    )
                     WideDestination.YKT -> YKTScreen(authViewModel, onBack = null)
                     WideDestination.ELECTRICITY -> ElectricityScreen(authViewModel, onBack = null)
                     WideDestination.ACCESS -> AccessRecordsScreen(authViewModel, onBack = null)

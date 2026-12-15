@@ -70,6 +70,7 @@ import tech.loveace.appv3.ui.viewmodel.AuthState
 import tech.loveace.appv3.ui.viewmodel.AuthViewModel
 import tech.loveace.appv3.ui.viewmodel.LaborClubViewModel
 import tech.loveace.appv3.ui.viewmodel.OtaViewModel
+import tech.loveace.appv3.ui.viewmodel.SmartQrScanBridge
 import tech.loveace.appv3.util.AppLogger
 import tech.loveace.appv3.widget.WidgetSyncHelper
 
@@ -384,6 +385,26 @@ fun RibbonApp(
                 }
                 composable<OneStopRoute> {
                     OneStopScreen(authViewModel, onBack = { navController.popBackStack() })
+                }
+                composable<SmartScheduleRoute> {
+                    SmartScheduleScreen(
+                        authViewModel = authViewModel,
+                        onBack = { navController.popBackStack() },
+                        onNavigateToScan = { navController.navigate(SmartQRScanRoute) },
+                    )
+                }
+                composable<SmartQRScanRoute> {
+                    QRScanScreen(
+                        onBack = { navController.popBackStack() },
+                        onScanned = { qrData ->
+                            navController.previousBackStackEntry
+                                ?.savedStateHandle
+                                ?.set("smart_qr_data", qrData)
+                            SmartQrScanBridge.deliver(qrData)
+                            navController.popBackStack()
+                        },
+                        title = "扫码授权登录",
+                    )
                 }
                 composable<QRScanRoute> { backStackEntry ->
                     val parentEntry = remember(backStackEntry) {

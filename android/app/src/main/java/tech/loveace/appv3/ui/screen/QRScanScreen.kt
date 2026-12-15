@@ -95,7 +95,7 @@ import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QRScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
+fun QRScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit, title: String = "扫码签到") {
     val context = LocalContext.current
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -168,7 +168,7 @@ fun QRScanScreen(onBack: () -> Unit, onScanned: (String) -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "扫码签到",
+                        text = title,
                         style = MaterialTheme.typography.titleSmallEmphasized,
                         color = Color.White,
                     )

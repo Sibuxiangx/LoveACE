@@ -24,6 +24,8 @@ import kotlinx.serialization.Serializable
 @Serializable object FreeClassroomRoute
 @Serializable object PlanRoute
 @Serializable object QRScanRoute
+@Serializable object SmartScheduleRoute
+@Serializable object SmartQRScanRoute
 @Serializable object RepairRoute
 @Serializable object TeacherEvaluationRoute
 @Serializable object AccessRecordsRoute

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CreditCard
@@ -63,6 +64,7 @@ import tech.loveace.appv3.ui.navigation.RepairRoute
 import tech.loveace.appv3.ui.navigation.ScheduleRoute
 import tech.loveace.appv3.ui.navigation.ScoresRoute
 import tech.loveace.appv3.ui.navigation.SemesterScheduleRoute
+import tech.loveace.appv3.ui.navigation.SmartScheduleRoute
 import tech.loveace.appv3.ui.navigation.TeacherEvaluationRoute
 import tech.loveace.appv3.ui.navigation.YKTRoute
 import tech.loveace.appv3.ui.theme.ExpressiveShapeKind
@@ -223,6 +225,16 @@ private val ACADEMIC_TILES = listOf(
         cardTone = ExpressiveTone.SURFACE_LOW,
         shape = ExpressiveShapeKind.SUNNY,
         route = TeacherEvaluationRoute,
+    ),
+    FeatureTile(
+        feature = "智能排课",
+        icon = Icons.Rounded.AutoAwesome,
+        title = "智能排课",
+        subtitle = "扫码授权登录网页端智能排课",
+        badgeTone = ExpressiveTone.SECONDARY,
+        cardTone = ExpressiveTone.SURFACE_LOW,
+        shape = ExpressiveShapeKind.COOKIE_9,
+        route = SmartScheduleRoute,
     ),
 )
 
