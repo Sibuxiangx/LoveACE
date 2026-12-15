@@ -1,15 +1,26 @@
 import '../../bridge/mygo_bridge.dart';
 import '../../models/backend/uni_response.dart';
 import '../../models/jwc/plan_completion_info.dart';
+import '../web/web_api_client.dart';
 
-/// The student's training plan and its completion, read through the Go side.
 class PlanService {
-  /// The Go side reuses the plan for 30 minutes, so the page does not read it again on each
-  /// open. forceRefresh is not sent, so it has no effect.
+  PlanService() : _api = null;
+
+  PlanService.web(WebApiClient api) : _api = api;
+
+  final WebApiClient? _api;
+
   Future<UniResponse<PlanCompletionInfo>> getPlanCompletion({
     String? planId,
     bool forceRefresh = false,
   }) {
+    final api = _api;
+    if (api != null) {
+      return api.getPlanCompletion(
+        planId: planId,
+        forceRefresh: forceRefresh,
+      );
+    }
     return readGo(
       'SmartData.PlanCompletion',
       (json) => PlanCompletionInfo.fromJson(json as Map<String, dynamic>),

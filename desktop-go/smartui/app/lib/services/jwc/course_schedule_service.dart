@@ -1,17 +1,14 @@
 import '../../bridge/mygo_bridge.dart';
 import '../../models/backend/uni_response.dart';
 import '../logger_service.dart';
+import '../web/web_api_client.dart';
+import '../web/web_idb_store.dart';
 import '../../models/jwc/course_schedule_record.dart';
 import '../../models/jwc/term_item.dart';
 
 class ScheduleTermItem {
-  /// 学期代码，如 "2025-2026-1-1"
   final String termCode;
-
-  /// 学期名称，如 "2025-2026学年秋"
   final String termName;
-
-  /// 是否为当前选中的学期
   final bool isSelected;
 
   ScheduleTermItem({
@@ -21,14 +18,10 @@ class ScheduleTermItem {
   });
 }
 
-/// One term's course offerings, and when the school gave them. The Go side reuses them for
-/// thirty minutes unless a refresh asks again.
 class CourseOfferings {
   CourseOfferings({required this.fetchedAt, required this.records});
 
-  /// When the school gave these offerings.
   final DateTime fetchedAt;
-
   final List<CourseScheduleRecord> records;
 
   factory CourseOfferings.fromJson(Map<String, dynamic> json) {
@@ -43,41 +36,174 @@ class CourseOfferings {
   }
 }
 
-/// The school's course offerings by term, read through the Go side.
 class CourseScheduleService {
-  Future<UniResponse<List<ScheduleTermItem>>> getScheduleTerms() {
-    return readGo('SmartData.ScheduleTerms', (json) {
-      return jsonList(json).map(TermItem.fromJson).map((term) {
-        return ScheduleTermItem(
-          termCode: term.termCode,
-          termName: term.termName,
-          isSelected: term.isCurrent,
-        );
-      }).toList();
-    });
+  CourseScheduleService() : _api = null, _idb = null;
+
+  CourseScheduleService.web(WebApiClient api, WebIdbStore idb)
+    : _api = api,
+      _idb = idb;
+
+  final WebApiClient? _api;
+  final WebIdbStore? _idb;
+
+  bool get _isWeb => _api != null;
+
+  Future<UniResponse<List<ScheduleTermItem>>> getScheduleTerms() async {
+    if (!_isWeb) {
+      return readGo('SmartData.ScheduleTerms', (json) {
+        return jsonList(json).map(TermItem.fromJson).map((term) {
+          return ScheduleTermItem(
+            termCode: term.termCode,
+            termName: term.termName,
+            isSelected: term.isCurrent,
+          );
+        }).toList();
+      });
+    }
+    final response = await _api!.getBootstrap();
+    if (!response.success || response.data == null) {
+      return UniResponse.failure(
+        response.error ?? response.message,
+        message: response.message,
+      );
+    }
+    final terms = response.data!.terms
+        .map(
+          (term) => ScheduleTermItem(
+            termCode: term.termCode,
+            termName: term.termName,
+            isSelected: term.isCurrent,
+          ),
+        )
+        .toList();
+    return UniResponse.success(terms);
   }
 
-  /// Every offering of the term. The Go side answers from its cache while the cache is
-  /// fresh; [forceRefresh] makes it ask the school at once.
   Future<UniResponse<CourseOfferings>> queryAllCoursesForTerm({
     required String termCode,
     bool forceRefresh = false,
-  }) {
-    return readGo(
-      'SmartData.CourseSchedule',
-      (json) => CourseOfferings.fromJson(json as Map<String, dynamic>),
-      [termCode, forceRefresh],
-    );
+  }) async {
+    if (!_isWeb) {
+      return readGo(
+        'SmartData.CourseSchedule',
+        (json) => CourseOfferings.fromJson(json as Map<String, dynamic>),
+        [termCode, forceRefresh],
+      );
+    }
+
+    final api = _api!;
+    final idb = _idb!;
+    CachedOfferings? cached;
+    try {
+      cached = await idb.loadOfferings(termCode);
+    } catch (e) {
+      LoggerService.warning('读取本地开课缓存失败', error: e);
+    }
+
+    try {
+      final response = await api.getOfferings(
+        termCode,
+        forceRefresh: forceRefresh,
+        ifNoneMatch: forceRefresh ? null : cached?.etag,
+      );
+
+      if (!response.success || response.data == null) {
+        if (cached != null) {
+          return UniResponse.success(
+            CourseOfferings(
+              fetchedAt: cached.fetchedAt,
+              records: cached.records,
+            ),
+            message: '使用本地缓存',
+          );
+        }
+        return UniResponse.failure(
+          response.error ?? response.message,
+          message: response.message,
+          retryable: response.retryable,
+        );
+      }
+
+      final result = response.data!;
+      if (result.notModified) {
+        if (cached != null) {
+          return UniResponse.success(
+            CourseOfferings(
+              fetchedAt: cached.fetchedAt,
+              records: cached.records,
+            ),
+          );
+        }
+        final retry = await api.getOfferings(termCode, forceRefresh: true);
+        if (retry.success &&
+            retry.data != null &&
+            !retry.data!.notModified) {
+          final fresh = retry.data!;
+          final fetchedAt = fresh.fetchedAt ?? DateTime.now();
+          try {
+            await idb.saveOfferings(
+              termCode,
+              fetchedAt: fetchedAt,
+              etag: fresh.etag,
+              records: fresh.records,
+            );
+          } catch (e) {
+            LoggerService.warning('写入本地开课缓存失败', error: e);
+          }
+          return UniResponse.success(
+            CourseOfferings(
+              fetchedAt: fetchedAt,
+              records: fresh.records,
+            ),
+          );
+        }
+        return UniResponse.failure(
+          retry.error ?? retry.message,
+          message: retry.message,
+        );
+      }
+
+      final fetchedAt = result.fetchedAt ?? DateTime.now();
+      try {
+        await idb.saveOfferings(
+          termCode,
+          fetchedAt: fetchedAt,
+          etag: result.etag,
+          records: result.records,
+        );
+      } catch (e) {
+        LoggerService.warning('写入本地开课缓存失败', error: e);
+      }
+      return UniResponse.success(
+        CourseOfferings(fetchedAt: fetchedAt, records: result.records),
+      );
+    } catch (e) {
+      LoggerService.error('获取开课数据失败', error: e);
+      if (cached != null) {
+        return UniResponse.success(
+          CourseOfferings(
+            fetchedAt: cached.fetchedAt,
+            records: cached.records,
+          ),
+          message: '使用本地缓存',
+        );
+      }
+      return UniResponse.failure(
+        e.toString(),
+        message: '获取开课数据失败',
+        retryable: true,
+      );
+    }
   }
 
-  /// Keeps the simulated picks of a term on the Go side, with the term's saved timetable, so
-  /// the sign-in page's snapshot shows them. [added] are the offering records of the 模拟选课,
-  /// [removed] the keys of the 模拟退课. A failed save is logged; the picks stay on this device.
   Future<void> saveDraft({
     required String termCode,
     required List<CourseScheduleRecord> added,
     required List<String> removed,
   }) async {
+    if (_isWeb) {
+      return;
+    }
     try {
       await callGo('SmartData.SaveDraft', [
         termCode,
@@ -86,6 +212,43 @@ class CourseScheduleService {
       ]);
     } on BridgeException catch (e) {
       LoggerService.error('保存模拟选课失败', error: e.message);
+    }
+  }
+
+  Future<Map<String, int>> getPopularity(String termCode) async {
+    final api = _api;
+    if (api == null) return const {};
+    try {
+      return await api.getPopularity(termCode);
+    } catch (e) {
+      LoggerService.warning('获取课程热度失败', error: e);
+      return const {};
+    }
+  }
+
+  Future<SmartDraftData?> loadCloudDraft(String termCode) async {
+    final api = _api;
+    if (api == null) return null;
+    try {
+      final response = await api.getDraft(termCode);
+      if (response.success && response.data != null) {
+        final draft = response.data!;
+        if (draft.termCode.isEmpty) return null;
+        return draft;
+      }
+    } catch (e) {
+      LoggerService.warning('读取云端草稿失败', error: e);
+    }
+    return null;
+  }
+
+  Future<void> saveCloudDraft(SmartDraftData draft) async {
+    final api = _api;
+    if (api == null) return;
+    try {
+      await api.putDraft(draft);
+    } catch (e) {
+      LoggerService.warning('保存云端草稿失败', error: e);
     }
   }
 }

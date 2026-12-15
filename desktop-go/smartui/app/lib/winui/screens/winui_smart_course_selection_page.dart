@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/app_config.dart';
 import '../../models/jwc/course_schedule_record.dart';
 import '../../models/jwc/plan_category.dart';
 import '../../models/jwc/plan_course.dart';
@@ -15,6 +16,8 @@ import '../widgets/winui_card.dart';
 import '../widgets/winui_loading.dart';
 import '../widgets/winui_empty_state.dart';
 import '../mixins/user_scope_data_loader.dart';
+import '../widgets/smart_web_overlays.dart';
+import '../../services/web/web_reload.dart';
 import '../../utils/credit_format.dart';
 import '../../utils/schedule_spans.dart';
 
@@ -260,6 +263,19 @@ class _WinUISmartCourseSelectionPageState
   /// 当前展开的课程块(`_buildCourseCards` 中 blocks 的下标)。null 时每组第一门展开。
   int? _focusedBlock;
 
+  bool _optionalUpdateDismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppConfig.isWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ensureFirstUseNoticeAcknowledged(context);
+      });
+    }
+  }
+
   @override
   bool get isUserScopeReady =>
       Provider.of<SmartCourseSelectionProvider?>(context, listen: false) != null;
@@ -277,6 +293,14 @@ class _WinUISmartCourseSelectionPageState
     if (provider == null) return;
 
     final userId = authProvider.credentials?.userId ?? '';
+    if (AppConfig.isWeb &&
+        authProvider.status == SmartAuthStatus.offlineSnapshot) {
+      final snapshot = authProvider.latestSnapshot;
+      if (snapshot != null) {
+        await provider.initializeOffline(snapshot);
+        return;
+      }
+    }
     await provider.initialize(userId);
   }
 
@@ -367,21 +391,28 @@ class _WinUISmartCourseSelectionPageState
       );
     }
 
+    final offlineBlocked = AppConfig.isWeb && provider.isOfflineMode;
+    final loadingBlocked =
+        provider.state == SmartCourseSelectionState.loading ||
+        offlineBlocked;
+
     items.add(
       CommandBarButton(
         icon: const Icon(FluentIcons.refresh),
-        label: const Text('刷新开课数据'),
-        onPressed: provider.state == SmartCourseSelectionState.loading
-            ? null
-            : _refreshCourseData,
+        label: offlineBlocked
+            ? const Tooltip(message: '离线缓存模式不可用', child: Text('刷新开课数据'))
+            : const Text('刷新开课数据'),
+        onPressed: loadingBlocked ? null : _refreshCourseData,
       ),
     );
 
     items.add(
       CommandBarButton(
         icon: const Icon(FluentIcons.switcher_start_end),
-        label: Text(provider.usingClassCurriculum ? '个人课表模式' : '班级课表模式'),
-        onPressed: provider.state == SmartCourseSelectionState.loading
+        label: provider.usingClassCurriculum
+            ? const Text('个人课表模式')
+            : const Text('班级课表模式'),
+        onPressed: loadingBlocked
             ? null
             : () async {
                 if (provider.usingClassCurriculum) {
@@ -397,11 +428,38 @@ class _WinUISmartCourseSelectionPageState
       CommandBarButton(
         icon: const Icon(FluentIcons.reset),
         label: const Text('重置课表'),
-        onPressed: provider.state == SmartCourseSelectionState.loading
+        onPressed: loadingBlocked
             ? null
             : () => _showResetConfirmDialog(context, provider),
       ),
     );
+
+    if (AppConfig.isWeb) {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      items.add(
+        CommandBarButton(
+          icon: const Icon(FluentIcons.help),
+          label: const Text('使用说明'),
+          onPressed: () => showFirstUseNoticeDialog(context),
+        ),
+      );
+      final isOffline =
+          provider.isOfflineMode ||
+          authProvider.status == SmartAuthStatus.offlineSnapshot;
+      items.add(
+        CommandBarButton(
+          icon: const Icon(FluentIcons.sign_out),
+          label: Text(isOffline ? '返回扫码登录' : '退出登录'),
+          onPressed: () async {
+            if (isOffline) {
+              await authProvider.exitOfflineMode();
+            } else {
+              await authProvider.signOut();
+            }
+          },
+        ),
+      );
+    }
 
     return items;
   }
@@ -921,6 +979,29 @@ class _WinUISmartCourseSelectionPageState
               color: theme.inactiveColor,
             ),
           ),
+          if (AppConfig.isWeb) ...[
+            const SizedBox(width: 12),
+            Consumer<AuthProvider>(
+              builder: (context, auth, _) {
+                final masked = auth.accountMasked ?? '';
+                final showOffline = provider.isOfflineMode;
+                if (!showOffline && masked.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showOffline)
+                      _buildWebBadge(context, '离线缓存模式', Colors.orange),
+                    if (showOffline && masked.isNotEmpty)
+                      const SizedBox(width: 6),
+                    if (masked.isNotEmpty)
+                      _buildWebBadge(context, masked, Colors.blue),
+                  ],
+                );
+              },
+            ),
+          ],
         ],
       ),
       commandBar: CommandBar(
@@ -930,7 +1011,72 @@ class _WinUISmartCourseSelectionPageState
     );
   }
 
+  Widget _buildWebBadge(BuildContext context, String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
+
   Widget _buildContent(
+    BuildContext context,
+    SmartCourseSelectionProvider provider,
+  ) {
+    final body = _buildContentBody(context, provider);
+    if (!AppConfig.isWeb) return body;
+    return Consumer<AuthProvider>(
+      builder: (context, auth, _) {
+        final banners = <Widget>[];
+        if (auth.optionalUpdateAvailable && !_optionalUpdateDismissed) {
+          banners.add(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: InfoBar(
+                title: Text('发现新版本 (${auth.latestWebVersion})，点击立即更新'),
+                severity: InfoBarSeverity.info,
+                action: Button(
+                  onPressed: reloadWebPage,
+                  child: const Text('立即更新'),
+                ),
+                onClose: () => setState(() => _optionalUpdateDismissed = true),
+              ),
+            ),
+          );
+        }
+        if (provider.isOfflineMode || provider.isStaleData) {
+          banners.add(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: InfoBar(
+                title: Text(
+                  provider.isOfflineMode
+                      ? '当前为离线缓存模式，正在查看本地缓存的课表与选课清单（学校服务拥堵时仍可安全使用）'
+                      : '当前显示的是缓存快照数据，学校服务恢复后可刷新获取最新数据',
+                ),
+                severity: InfoBarSeverity.warning,
+              ),
+            ),
+          );
+        }
+        if (banners.isEmpty) return body;
+        return Column(
+          children: [
+            ...banners,
+            Expanded(child: body),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildContentBody(
     BuildContext context,
     SmartCourseSelectionProvider provider,
   ) {
@@ -959,24 +1105,41 @@ class _WinUISmartCourseSelectionPageState
     }
 
     // 加载完成 - 三栏布局
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 左侧：培养方案树
-        SizedBox(width: 320, child: _buildLeftPanel(context, provider)),
-        Container(
-          width: 1,
-          color: FluentTheme.of(context).resources.controlStrokeColorDefault,
-        ),
-        // 中间：课程表（自适应宽度）
-        Expanded(child: _buildScheduleView(context, provider)),
-        Container(
-          width: 1,
-          color: FluentTheme.of(context).resources.controlStrokeColorDefault,
-        ),
-        // 右侧：课程信息面板（始终显示）
-        SizedBox(width: 360, child: _buildSidePanel(context, provider)),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = AppConfig.isWeb && constraints.maxWidth < 1180;
+        final leftWidth = compact ? 260.0 : 320.0;
+        final rightWidth = compact ? 296.0 : 360.0;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 左侧：培养方案树
+            SizedBox(
+              width: leftWidth,
+              child: _buildLeftPanel(context, provider),
+            ),
+            Container(
+              width: 1,
+              color: FluentTheme.of(
+                context,
+              ).resources.controlStrokeColorDefault,
+            ),
+            // 中间：课程表（自适应宽度）
+            Expanded(child: _buildScheduleView(context, provider)),
+            Container(
+              width: 1,
+              color: FluentTheme.of(
+                context,
+              ).resources.controlStrokeColorDefault,
+            ),
+            // 右侧：课程信息面板（始终显示）
+            SizedBox(
+              width: rightWidth,
+              child: _buildSidePanel(context, provider),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1638,6 +1801,32 @@ class _WinUISmartCourseSelectionPageState
   }
 
   /// 构建课程详情
+  Widget _buildPopularityPill(
+    BuildContext context,
+    SmartCourseSelectionProvider provider,
+    CourseScheduleRecord course,
+  ) {
+    final key = '${course.kch}_${course.kxh}';
+    final count = provider.popularityFor(key);
+    if (count < 3) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        '🔥 $count人预选',
+        style: TextStyle(
+          fontSize: 10,
+          color: Colors.orange,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCourseDetail(
     BuildContext context,
     SmartCourseSelectionProvider provider,
@@ -1692,6 +1881,7 @@ class _WinUISmartCourseSelectionPageState
                   ),
                 ),
               ),
+              _buildPopularityPill(context, provider, course),
               if (isPassed)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -2193,6 +2383,7 @@ class _WinUISmartCourseSelectionPageState
                                     : null,
                               ),
                             ),
+                            _buildPopularityPill(context, provider, course),
                             if (isPassed)
                               Container(
                                 margin: const EdgeInsets.only(left: 8),

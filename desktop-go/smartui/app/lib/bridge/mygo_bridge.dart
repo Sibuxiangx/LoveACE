@@ -1,13 +1,9 @@
 import 'dart:convert';
-import 'dart:js_interop';
 
 import '../models/backend/uni_response.dart';
 import '../services/logger_service.dart';
-
-/// Defined in web/index.html. It calls a method of a Go service bound with mygo and
-/// resolves to the JSON text of the result. The arguments are a JSON array.
-@JS('smartCall')
-external JSPromise<JSString> _smartCall(JSString method, JSString args);
+import 'smart_call_stub.dart'
+    if (dart.library.js_interop) 'smart_call_web.dart';
 
 /// A call the Go side failed, or could not be made.
 class BridgeException implements Exception {
@@ -24,7 +20,7 @@ class BridgeException implements Exception {
 Future<Object?> callGo(String method, [List<Object?> args = const []]) async {
   final String text;
   try {
-    text = (await _smartCall(method.toJS, jsonEncode(args).toJS).toDart).toDart;
+    text = await smartCall(method, jsonEncode(args));
   } catch (e) {
     throw BridgeException(method, e.toString());
   }

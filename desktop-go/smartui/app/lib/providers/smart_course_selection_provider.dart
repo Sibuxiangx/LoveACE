@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,8 @@ import '../models/jwc/term_item.dart';
 import '../services/jwc/course_schedule_service.dart';
 import '../services/jwc/jwc_service.dart';
 import '../services/logger_service.dart';
+import '../services/web/web_api_client.dart';
+import '../services/web/web_idb_store.dart';
 
 /// 智能排课页面状态枚举
 enum SmartCourseSelectionState {
@@ -35,6 +38,7 @@ enum SmartCourseSelectionState {
 /// 智能排课状态管理
 class SmartCourseSelectionProvider extends ChangeNotifier {
   final JWCService jwcService;
+  final WebIdbStore? _webIdb;
 
   /// 存储键前缀
   static const String _storagePrefix = 'smart_course_selection_';
@@ -84,6 +88,19 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
 
   /// 当前班级课表名称
   String? _classCurriculumName;
+
+  /// Web 离线缓存模式
+  bool _isOfflineMode = false;
+
+  /// 当前数据是否来自缓存/快照（非实时）
+  bool _isStaleData = false;
+
+  /// 课程热度（课程键 -> 预选人数）
+  Map<String, int> _popularityCounts = {};
+
+  /// 时间段倒排索引：`星期_节次` -> 开课记录
+  Map<String, List<CourseScheduleRecord>> _slotIndex = {};
+  SmartCourseSelectionData? _slotIndexSource;
 
   /// 筛选：校区
   String? _filterCampus;
@@ -163,6 +180,9 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
   int? get selectedSession => _selectedSession;
   bool get usingClassCurriculum => _usingClassCurriculum;
   String? get classCurriculumName => _classCurriculumName;
+  bool get isOfflineMode => _isOfflineMode;
+  bool get isStaleData => _isStaleData;
+  int popularityFor(String courseKey) => _popularityCounts[courseKey] ?? 0;
 
   /// 开课数据刷新时间
   DateTime? get courseDataRefreshTime => _selectionData?.courseDataRefreshTime;
@@ -195,7 +215,8 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
   List<String> get addedToSchedule => _addedToSchedule;
   List<String> get removedFromSchedule => _removedFromSchedule;
 
-  SmartCourseSelectionProvider(this.jwcService);
+  SmartCourseSelectionProvider(this.jwcService, {WebIdbStore? webIdb})
+    : _webIdb = webIdb;
 
   /// 重置所有数据（用户切换时调用）
   void _resetAllData() {
@@ -222,7 +243,175 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
     _loadingProgressTotal = 0;
     _loadingProgressRecords = 0;
     _loadingMessage = '正在加载...';
+    _slotIndex = {};
+    _slotIndexSource = null;
+    _popularityCounts = {};
     LoggerService.info('🗑️ 智能排课数据已重置');
+  }
+
+  Future<void> _mergeCloudDraftIfNeeded(String userId, String termCode) async {
+    if (_webIdb == null || _isOfflineMode) return;
+    final data = _selectionData;
+    if (data == null || data.usingClassCurriculum) return;
+    if (data.currentSelectedCourses.isNotEmpty ||
+        data.removedCourses.isNotEmpty) {
+      return;
+    }
+    try {
+      final cloud = await jwcService.courseSchedule.loadCloudDraft(termCode);
+      if (cloud == null ||
+          (cloud.addedKeys.isEmpty && cloud.removedKeys.isEmpty)) {
+        return;
+      }
+      _selectionData = data.copyWith(
+        currentSelectedCourses: cloud.addedKeys,
+        removedCourses: cloud.removedKeys,
+      );
+      LoggerService.info(
+        '☁️ 已合并云端草稿：+\${cloud.addedKeys.length} -\${cloud.removedKeys.length}',
+      );
+    } catch (e) {
+      LoggerService.warning('合并云端草稿失败', error: e);
+    }
+  }
+
+  Future<void> _loadPopularity(String termCode) async {
+    try {
+      final counts = await jwcService.courseSchedule.getPopularity(termCode);
+      if (counts.isNotEmpty) {
+        _popularityCounts = counts;
+        notifyListeners();
+      }
+    } catch (e) {
+      LoggerService.warning('加载课程热度失败', error: e);
+    }
+  }
+
+  List<CourseScheduleRecord> _parseCachedRecords(List<dynamic> raw) {
+    final result = <CourseScheduleRecord>[];
+    for (final item in raw) {
+      if (item is Map) {
+        result.add(
+          CourseScheduleRecord.fromJson(Map<String, dynamic>.from(item)),
+        );
+      }
+    }
+    return result;
+  }
+
+  /// 把快照应用到当前状态。离线模式或在线降级共用。
+  Future<void> _applySnapshot(
+    WebUserSnapshot snap, {
+    required bool offline,
+  }) async {
+    _currentUserId = snap.userId;
+    _selectedTermCode = snap.termCode;
+    _selectedPlanId = snap.planId;
+    if (offline) {
+      _isOfflineMode = true;
+      _isStaleData = true;
+    }
+    _planCompletion = null;
+    if (snap.planCompletion != null) {
+      try {
+        _planCompletion = PlanCompletionInfo.fromJson(
+          Map<String, dynamic>.from(snap.planCompletion!),
+        );
+      } catch (e) {
+        LoggerService.warning('恢复培养方案快照失败', error: e);
+      }
+    }
+    _studentSchedule = null;
+    if (snap.studentSchedule != null) {
+      try {
+        _studentSchedule = StudentScheduleResponse.fromJson(
+          Map<String, dynamic>.from(snap.studentSchedule!),
+        );
+      } catch (e) {
+        LoggerService.warning('恢复课表快照失败', error: e);
+      }
+    }
+    var available = const <CourseScheduleRecord>[];
+    if (_webIdb != null) {
+      try {
+        final cached = await _webIdb!.loadOfferings(snap.termCode);
+        if (cached != null) available = cached.records;
+      } catch (e) {
+        LoggerService.warning('读取开课缓存失败', error: e);
+      }
+    }
+    _selectionData = SmartCourseSelectionData(
+      userId: snap.userId,
+      termCode: snap.termCode,
+      availableCourses: available,
+      classCurriculumCourses: _parseCachedRecords(snap.classCurriculumCourses),
+      currentSelectedCourses: snap.addedKeys,
+      removedCourses: snap.removedKeys,
+      baseScheduleSnapshot: snap.baseScheduleSnapshot,
+      usingClassCurriculum: snap.usingClassCurriculum,
+      classCurriculumName: snap.classCurriculumName,
+    );
+    _usingClassCurriculum = snap.usingClassCurriculum;
+    _classCurriculumName = snap.classCurriculumName;
+    _selectedCourse = null;
+    _selectedDay = null;
+    _selectedSession = null;
+    _buildPlanCourseIndex();
+    _rebuildSlotIndex();
+    if (offline || _termList == null || _termList!.isEmpty) {
+      _termList = [
+        TermItem(
+          termCode: snap.termCode,
+          termName: snap.termCode,
+          isCurrent: true,
+        ),
+      ];
+    } else if (snap.termCode.isNotEmpty &&
+        !_termList!.any((t) => t.termCode == snap.termCode)) {
+      _termList = [
+        TermItem(
+          termCode: snap.termCode,
+          termName: snap.termCode,
+          isCurrent: true,
+        ),
+        ..._termList!,
+      ];
+    }
+  }
+
+  Future<bool> _tryRestoreSnapshot(String userId) async {
+    final idb = _webIdb;
+    if (idb == null) return false;
+    WebUserSnapshot? snap;
+    try {
+      if (_selectedTermCode != null && _selectedTermCode!.isNotEmpty) {
+        snap = await idb.loadUserSnapshot(userId, _selectedTermCode!);
+      }
+      snap ??= await idb.loadLatestSnapshot();
+    } catch (_) {
+      return false;
+    }
+    if (snap == null) return false;
+    if (snap.userId.isNotEmpty &&
+        userId.isNotEmpty &&
+        snap.userId != userId) {
+      return false;
+    }
+    if (snap.planCompletion == null && snap.studentSchedule == null) {
+      return false;
+    }
+    await _applySnapshot(snap, offline: false);
+    _isStaleData = true;
+    return true;
+  }
+
+  /// 离线模式初始化：从本地快照恢复课表、培养方案、模拟选课与开课缓存。
+  Future<void> initializeOffline(WebUserSnapshot snapshot) async {
+    await _applySnapshot(snapshot, offline: true);
+    _state = SmartCourseSelectionState.loaded;
+    _errorMessage = null;
+    _isRetryable = false;
+    notifyListeners();
   }
 
   /// 初始化数据
@@ -235,6 +424,8 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       await _clearPersistedData(_currentUserId!);
     }
     _currentUserId = userId;
+    _isOfflineMode = false;
+    _isStaleData = false;
 
     _state = SmartCourseSelectionState.loading;
     _errorMessage = null;
@@ -281,6 +472,11 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
         _selectedTermCode = (currentTerm ?? _termList!.first).termCode;
       }
 
+      if (_webIdb != null && _selectedTermCode != null) {
+        await _mergeCloudDraftIfNeeded(userId, _selectedTermCode!);
+        unawaited(_loadPopularity(_selectedTermCode!));
+      }
+
       // 4. 加载培养方案（使用 Service 层缓存，不强制刷新）
       final planResponse = await jwcService.plan.getPlanCompletion(
         planId: _selectedPlanId,
@@ -298,10 +494,20 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       }
 
       if (!planResponse.success || planResponse.data == null) {
+        if (await _tryRestoreSnapshot(userId)) {
+          _state = SmartCourseSelectionState.loaded;
+          notifyListeners();
+          return;
+        }
         throw Exception(planResponse.error ?? '获取培养方案失败');
       }
 
       if (planResponse.data!.categories.isEmpty) {
+        if (await _tryRestoreSnapshot(userId)) {
+          _state = SmartCourseSelectionState.loaded;
+          notifyListeners();
+          return;
+        }
         throw Exception('培养方案为空，请刷新后重试');
       }
 
@@ -331,6 +537,16 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       _state = SmartCourseSelectionState.loaded;
       LoggerService.info('✅ 智能排课初始化完成');
     } catch (e) {
+      if (!_isOfflineMode &&
+          _webIdb != null &&
+          await _tryRestoreSnapshot(userId)) {
+        _state = SmartCourseSelectionState.loaded;
+        _errorMessage = null;
+        _isRetryable = false;
+        LoggerService.warning('在线初始化失败，已降级为缓存快照模式', error: e);
+        notifyListeners();
+        return;
+      }
       _state = SmartCourseSelectionState.error;
       _errorMessage = '初始化失败: $e';
       _isRetryable = true;
@@ -423,6 +639,16 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
     String userId,
     String termCode,
   ) async {
+    if (_webIdb != null) {
+      try {
+        final snap = await _webIdb!.loadUserSnapshot(userId, termCode);
+        if (snap != null) {
+          return _upgradeStoredData(_dataFromSnapshot(snap));
+        }
+      } catch (e) {
+        LoggerService.warning('读取 Web 快照失败', error: e);
+      }
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonStr = prefs.getString(_termStorageKey(userId, termCode));
@@ -436,6 +662,20 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       LoggerService.error('❌ 读取学期选课数据失败', error: e);
       return null;
     }
+  }
+
+  SmartCourseSelectionData _dataFromSnapshot(WebUserSnapshot snap) {
+    return SmartCourseSelectionData(
+      userId: snap.userId,
+      termCode: snap.termCode,
+      availableCourses: const [],
+      classCurriculumCourses: _parseCachedRecords(snap.classCurriculumCourses),
+      currentSelectedCourses: snap.addedKeys,
+      removedCourses: snap.removedKeys,
+      baseScheduleSnapshot: snap.baseScheduleSnapshot,
+      usingClassCurriculum: snap.usingClassCurriculum,
+      classCurriculumName: snap.classCurriculumName,
+    );
   }
 
   /// 旧版班级课表模式把 availableCourses 覆盖成班级课表，这里挪到 classCurriculumCourses。
@@ -542,6 +782,58 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
           removed: data.removedCourses,
         );
       }
+      if (_webIdb != null) {
+        try {
+          WebUserSnapshot? existing;
+          try {
+            existing = await _webIdb!.loadUserSnapshot(
+              userId,
+              data.termCode,
+            );
+          } catch (_) {
+            existing = null;
+          }
+          await _webIdb!.saveUserSnapshot(
+            WebUserSnapshot(
+              key: '${userId}_${data.termCode}',
+              userId: userId,
+              termCode: data.termCode,
+              accountMasked: existing?.accountMasked ?? '',
+              planId: _selectedPlanId,
+              planCompletion: _planCompletion?.toJson(),
+              studentSchedule: _studentSchedule?.toJson(),
+              addedKeys: data.currentSelectedCourses,
+              removedKeys: data.removedCourses,
+              usingClassCurriculum: data.usingClassCurriculum,
+              classCurriculumName: data.classCurriculumName,
+              classCurriculumCourses: [
+                for (final course in data.classCurriculumCourses)
+                  course.toJson(),
+              ],
+              baseScheduleSnapshot: data.baseScheduleSnapshot,
+              updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        } catch (e) {
+          LoggerService.warning('保存 Web 快照失败', error: e);
+        }
+        if (!data.usingClassCurriculum && !_isOfflineMode) {
+          final planId = _selectedPlanId ?? '';
+          final draft = SmartDraftData(
+            termCode: data.termCode,
+            planId: planId,
+            addedKeys: data.currentSelectedCourses,
+            removedKeys: data.removedCourses,
+            usingClassCurriculum: data.usingClassCurriculum,
+            updatedAt: DateTime.now(),
+          );
+          unawaited(
+            jwcService.courseSchedule.saveCloudDraft(draft).catchError(
+              (Object e) => LoggerService.warning('保存云端草稿失败', error: e),
+            ),
+          );
+        }
+      }
       LoggerService.info('💾 持久化数据保存成功');
     } catch (e) {
       LoggerService.error('❌ 保存持久化数据失败', error: e);
@@ -557,6 +849,10 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
       );
       if (response.success && response.data != null) {
         _studentSchedule = response.data;
+        if (response.message.contains('离线') ||
+            response.message.contains('缓存')) {
+          _isStaleData = true;
+        }
         LoggerService.info(
           '✅ 学生课表加载成功，共 ${_studentSchedule!.courses.length} 门课',
         );
@@ -660,6 +956,10 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
           SmartCourseSelectionData.empty(userId, termCode);
       _usingClassCurriculum = _selectionData!.usingClassCurriculum;
       _classCurriculumName = _selectionData!.classCurriculumName;
+      if (_webIdb != null) {
+        await _mergeCloudDraftIfNeeded(userId, termCode);
+        unawaited(_loadPopularity(termCode));
+      }
 
       if (_usingClassCurriculum) {
         await _loadStudentSchedule(termCode, userId);
@@ -694,6 +994,10 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
 
     if (!response.success || response.data == null) {
       throw Exception(response.error ?? '获取开课数据失败');
+    }
+    if (response.message.contains('缓存') ||
+        response.message.contains('离线')) {
+      _isStaleData = true;
     }
 
     final offerings = response.data!;
@@ -1359,14 +1663,54 @@ class SmartCourseSelectionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 重建时间段倒排索引。
+  void _rebuildSlotIndex() {
+    final index = <String, List<CourseScheduleRecord>>{};
+    final courses = _selectionData?.availableCourses ?? const [];
+    for (final course in courses) {
+      final day = course.skxq;
+      final start = course.skjc;
+      if (day == null || start == null) continue;
+      final count = course.cxjc == null || course.cxjc! <= 0
+          ? 1
+          : course.cxjc!;
+      for (var s = start; s < start + count; s++) {
+        index.putIfAbsent('${day}_$s', () => []).add(course);
+      }
+    }
+    _slotIndex = index;
+    _slotIndexSource = _selectionData;
+  }
+
+  bool _passesFilters(CourseScheduleRecord c) {
+    if (_filterPlanOnly && !isCourseInPlan(c.kch)) return false;
+    if (_filterOutOfPlanOnly && isCourseInPlan(c.kch)) return false;
+    if (_filterHidePassed && isCoursePassed(c.kch)) return false;
+    if (_filterHideCompletedCategory && isCourseCategoryCompleted(c.kch)) {
+      return false;
+    }
+    if (_filterCampus != null &&
+        _filterCampus!.isNotEmpty &&
+        c.xqm != _filterCampus) {
+      return false;
+    }
+    return true;
+  }
+
   /// 获取指定时间段可选的课程
   List<CourseScheduleRecord> getCoursesForTimeSlot(int day, int session) {
-    return filteredAvailableCourses.where((c) {
-      if (c.skxq != day) return false;
-      final startSession = c.skjc ?? 0;
-      final endSession = startSession + (c.cxjc ?? 1) - 1;
-      return session >= startSession && session <= endSession;
-    }).toList();
+    if (_slotIndexSource != _selectionData) {
+      _rebuildSlotIndex();
+    }
+    final candidates = _slotIndex['${day}_$session'] ?? const [];
+    final result = candidates.where(_passesFilters).toList();
+    result.sort((a, b) {
+      final aIsPassed = isCoursePassed(a.kch);
+      final bIsPassed = isCoursePassed(b.kch);
+      if (aIsPassed != bIsPassed) return aIsPassed ? 1 : -1;
+      return (a.kcm ?? '').compareTo(b.kcm ?? '');
+    });
+    return result;
   }
 
   /// 检查课程是否在当前学期有开课

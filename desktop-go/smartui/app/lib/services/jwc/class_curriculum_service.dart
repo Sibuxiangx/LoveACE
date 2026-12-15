@@ -2,6 +2,7 @@ import '../../bridge/mygo_bridge.dart';
 import '../../models/backend/uni_response.dart';
 import '../../models/jwc/course_schedule_record.dart';
 import '../../models/jwc/term_item.dart';
+import '../web/web_api_client.dart';
 
 class ClassCurriculumOption {
   final String code;
@@ -43,52 +44,116 @@ class ClassCurriculumClassOption {
   }
 }
 
-/// The class curriculum the school publishes, read through the Go side.
 class ClassCurriculumService {
+  ClassCurriculumService() : _api = null;
+
+  ClassCurriculumService.web(WebApiClient api) : _api = api;
+
+  final WebApiClient? _api;
+
   Future<UniResponse<List<TermItem>>> getTerms() {
+    final api = _api;
+    if (api != null) return api.getClassTerms();
     return readGo(
       'SmartData.ClassTerms',
       (json) => jsonList(json).map(TermItem.fromJson).toList(),
     );
   }
 
-  Future<UniResponse<List<ClassCurriculumOption>>> getDepartments() {
-    return readGo(
-      'SmartData.Departments',
-      (json) => jsonList(json).map(ClassCurriculumOption.fromJson).toList(),
-    );
+  Future<UniResponse<List<ClassCurriculumOption>>> getDepartments() async {
+    final api = _api;
+    if (api == null) {
+      return readGo(
+        'SmartData.Departments',
+        (json) => jsonList(json).map(ClassCurriculumOption.fromJson).toList(),
+      );
+    }
+    final response = await api.getDepartments();
+    return _mapOptions(response);
   }
 
   Future<UniResponse<List<ClassCurriculumOption>>> getSubjects({
     required String departmentCode,
-  }) {
-    return readGo(
-      'SmartData.Subjects',
-      (json) => jsonList(json).map(ClassCurriculumOption.fromJson).toList(),
-      [departmentCode],
-    );
+  }) async {
+    final api = _api;
+    if (api == null) {
+      return readGo(
+        'SmartData.Subjects',
+        (json) => jsonList(json).map(ClassCurriculumOption.fromJson).toList(),
+        [departmentCode],
+      );
+    }
+    final response = await api.getSubjects(departmentCode);
+    return _mapOptions(response);
   }
 
   Future<UniResponse<List<ClassCurriculumClassOption>>> queryClasses({
     required String planCode,
     required String departmentCode,
     String? subjectCode,
-  }) {
-    return readGo(
-      'SmartData.Classes',
-      (json) => jsonList(json).map(ClassCurriculumClassOption.fromJson).toList(),
-      [planCode, departmentCode, subjectCode],
+  }) async {
+    final api = _api;
+    if (api == null) {
+      return readGo(
+        'SmartData.Classes',
+        (json) => jsonList(json).map(ClassCurriculumClassOption.fromJson).toList(),
+        [planCode, departmentCode, subjectCode],
+      );
+    }
+    final response = await api.queryClasses(
+      planCode,
+      departmentCode,
+      subjectCode,
+    );
+    if (!response.success || response.data == null) {
+      return UniResponse.failure(
+        response.error ?? response.message,
+        message: response.message,
+        retryable: response.retryable,
+      );
+    }
+    return UniResponse.success(
+      response.data!.map(ClassCurriculumClassOption.fromJson).toList(),
     );
   }
 
   Future<UniResponse<List<CourseScheduleRecord>>> queryClassCurriculum({
     required String planCode,
     required String classCode,
-  }) {
-    return readGo(
-      'SmartData.ClassCurriculum',
-      (json) => jsonList(json).map(CourseScheduleRecord.fromJson).toList(),
-      [planCode, classCode],
+  }) async {
+    final api = _api;
+    if (api == null) {
+      return readGo(
+        'SmartData.ClassCurriculum',
+        (json) => jsonList(json).map(CourseScheduleRecord.fromJson).toList(),
+        [planCode, classCode],
+      );
+    }
+    final response = await api.queryClassCurriculum(planCode, classCode);
+    if (!response.success || response.data == null) {
+      return UniResponse.failure(
+        response.error ?? response.message,
+        message: response.message,
+        retryable: response.retryable,
+      );
+    }
+    return UniResponse.success(
+      response.data!.map(CourseScheduleRecord.fromJson).toList(),
+    );
+  }
+
+  UniResponse<List<ClassCurriculumOption>> _mapOptions(
+    UniResponse<List<Map<String, dynamic>>> response,
+  ) {
+    if (!response.success || response.data == null) {
+      return UniResponse.failure(
+        response.error ?? response.message,
+        message: response.message,
+        retryable: response.retryable,
+      );
+    }
+    return UniResponse.success(
+      response.data!.map(ClassCurriculumOption.fromJson).toList(),
     );
   }
 }
