@@ -1,0 +1,101 @@
+name: iOS Xcode Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: "Xcode Cloud workflow name"
+        required: true
+        default: "TestFlight"
+        type: string
+      branch:
+        description: "Git branch or tag to build"
+        required: true
+        default: "main"
+        type: string
+      clean:
+        description: "Request a clean build"
+        required: false
+        default: false
+        type: boolean
+      wait:
+        description: "Wait for Xcode Cloud build completion"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  trigger-xcode-cloud:
+    name: Trigger Xcode Cloud Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Install asc CLI
+        env:
+          ASC_VERSION: "7.18.2"
+        run: |
+          set -euo pipefail
+          base_url="https://github.com/rorkai/App-Store-Connect-CLI/releases/download/${ASC_VERSION}"
+          curl -fsSL "${base_url}/asc_${ASC_VERSION}_linux_amd64" -o /tmp/asc
+          curl -fsSL "${base_url}/asc_${ASC_VERSION}_checksums.txt" -o /tmp/asc_checksums.txt
+          expected="$(grep " asc_${ASC_VERSION}_linux_amd64\$" /tmp/asc_checksums.txt | awk '{print $1}')"
+          actual="$(sha256sum /tmp/asc | awk '{print $1}')"
+          if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            echo "Checksum mismatch for asc_${ASC_VERSION}_linux_amd64" >&2
+            exit 1
+          fi
+          install -m 0755 /tmp/asc /usr/local/bin/asc
+          asc --version
+
+      - name: Configure App Store Connect API Key
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          key_path="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY_P8" > "$key_path"
+          chmod 600 "$key_path"
+          echo "ASC_PRIVATE_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Run Xcode Cloud workflow
+        id: xc
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          ASC_BYPASS_KEYCHAIN: "1"
+          INPUT_WORKFLOW: ${{ inputs.workflow }}
+          INPUT_BRANCH: ${{ inputs.branch }}
+          INPUT_CLEAN: ${{ inputs.clean }}
+          INPUT_WAIT: ${{ inputs.wait }}
+        run: |
+          set -euo pipefail
+          args=(
+            xcode-cloud run
+            --app "6760800529"
+            --workflow "$INPUT_WORKFLOW"
+            --branch "$INPUT_BRANCH"
+            --output json
+          )
+          if [ "$INPUT_CLEAN" = "true" ]; then
+            args+=(--clean)
+          fi
+          if [ "$INPUT_WAIT" = "true" ]; then
+            args+=(--wait --poll-interval 30s --timeout 45m)
+          fi
+
+          set +e
+          out="$(asc "${args[@]}")"
+          rc=$?
+          set -e
+
+          echo "$out" | jq . || echo "$out"
+          run_id="$(echo "$out" | jq -r '.buildRunID // .data.id // empty' 2>/dev/null || true)"
+          if [ -n "$run_id" ]; then
+            echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+            echo "=== Actions ==="
+            asc xcode-cloud actions --run-id "$run_id" --output table || true
+            echo "=== Issues ==="
+            asc xcode-cloud issues list --run-id "$run_id" --output table || true
+          fi
+          exit "$rc"
