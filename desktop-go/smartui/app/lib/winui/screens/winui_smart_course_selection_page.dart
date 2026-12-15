@@ -265,6 +265,7 @@ class _WinUISmartCourseSelectionPageState
   int? _focusedBlock;
 
   bool _optionalUpdateDismissed = false;
+  bool _offlineOrStaleBannerDismissed = false;
   bool _isFullscreen = false;
   void Function()? _unsubscribeFullscreen;
 
@@ -1115,7 +1116,8 @@ class _WinUISmartCourseSelectionPageState
             ),
           );
         }
-        if (provider.isOfflineMode || provider.isStaleData) {
+        if ((provider.isOfflineMode || provider.isStaleData) &&
+            !_offlineOrStaleBannerDismissed) {
           banners.add(
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -1123,9 +1125,13 @@ class _WinUISmartCourseSelectionPageState
                 title: Text(
                   provider.isOfflineMode
                       ? '当前为离线缓存模式，正在查看本地缓存的课表与选课清单（学校服务拥堵时仍可安全使用）'
+                      : provider.offeringsRefreshDisabled
+                      ? '当前使用服务端固定/缓存的开课数据，课余量可能已失效（仅供参考）'
                       : '当前显示的是缓存快照数据，学校服务恢复后可刷新获取最新数据',
                 ),
                 severity: InfoBarSeverity.warning,
+                onClose: () =>
+                    setState(() => _offlineOrStaleBannerDismissed = true),
               ),
             ),
           );
