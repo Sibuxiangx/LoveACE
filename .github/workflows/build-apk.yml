@@ -22,18 +22,23 @@ on:
         default: false
         type: boolean
       dry_run:
-        description: Build and upload APK artifacts without publishing OTA
+        description: Build APK without publishing OTA to R2
+        required: false
+        default: false
+        type: boolean
+      upload_to_github:
+        description: Upload APK as a GitHub Actions artifact
         required: false
         default: false
         type: boolean
 
 jobs:
-  build:
+  build-and-publish:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      build: ${{ steps.version.outputs.build }}
-      apk_name: ${{ steps.apk.outputs.name }}
+    environment: S3
+    concurrency:
+      group: loveace-manifest-publish
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: android
@@ -102,7 +107,52 @@ jobs:
           ANALYTICS_HASH_SALT: ${{ secrets.ANALYTICS_HASH_SALT }}
         run: ./gradlew assembleRelease
 
-      - name: Name release APK
+      - name: Set up uv
+        if: ${{ inputs.dry_run != true }}
+        uses: astral-sh/setup-uv@v5
+
+      - name: Publish Android release
+        if: ${{ inputs.dry_run != true }}
+        env:
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          CDN_BASE_URL: https://release.loveace.top
+        run: |
+          uv run python cli.py release \
+            --version "${{ steps.version.outputs.version }}" \
+            --build "${{ steps.version.outputs.build }}" \
+            --platform android \
+            --file ../../android/app/build/outputs/apk/release/app-release.apk \
+            --content "${{ inputs.content }}" \
+            --changelog "${{ inputs.changelog }}" \
+            ${{ inputs.force && '--force' || '' }}
+        working-directory: utils/manifest_v2
+
+      - name: Archive old Android releases
+        if: ${{ inputs.dry_run != true }}
+        continue-on-error: true
+        env:
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+        run: |
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y zstd
+          fi
+          uv run python archive_old_releases.py \
+            --platform android \
+            --keep 3 \
+            --source-bucket "${S3_BUCKET}" \
+            --archive-bucket loveace-release-archive
+        working-directory: utils/manifest_v2
+
+      - name: Name release APK for GitHub artifact
+        if: ${{ inputs.upload_to_github == true }}
         id: apk
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -113,61 +163,16 @@ jobs:
           suffix=""
           if [ "$DRY_RUN" = "true" ]; then suffix="-dryrun"; fi
           name="LoveACE-${VERSION}-${BUILD}-${GITHUB_SHA::7}-${stamp}${suffix}"
-          mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/${name}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/${name}.apk"
           echo "name=${name}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload release APK
+      - name: Upload release APK to GitHub
+        if: ${{ inputs.upload_to_github == true }}
         uses: actions/upload-artifact@v5
         with:
           name: ${{ steps.apk.outputs.name }}
           path: android/app/build/outputs/apk/release/${{ steps.apk.outputs.name }}.apk
 
       - name: Confirm dry run
-        if: ${{ inputs.dry_run }}
-        run: echo "Dry run enabled; APK artifacts were built and uploaded without publishing OTA."
-
-  publish:
-    runs-on: ubuntu-latest
-    needs: build
-    if: ${{ inputs.dry_run == false }}
-    environment: S3
-    concurrency:
-      group: loveace-manifest-publish
-      cancel-in-progress: false
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Download release APK
-        uses: actions/download-artifact@v5
-        with:
-          name: ${{ needs.build.outputs.apk_name }}
-          path: ./release
-
-      - name: Restore canonical APK name
-        env:
-          APK_NAME: ${{ needs.build.outputs.apk_name }}
-        run: mv "release/${APK_NAME}.apk" release/app-release.apk
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Publish Android release
-        env:
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_REGION: ${{ secrets.S3_REGION }}
-          CDN_BASE_URL: https://release.loveace.top
-        run: |
-          uv run python cli.py release \
-            --version "${{ needs.build.outputs.version }}" \
-            --build "${{ needs.build.outputs.build }}" \
-            --platform android \
-            --file ../../release/app-release.apk \
-            --content "${{ inputs.content }}" \
-            --changelog "${{ inputs.changelog }}" \
-            ${{ inputs.force && '--force' || '' }}
-        working-directory: utils/manifest_v2
+        if: ${{ inputs.dry_run == true }}
+        run: echo "Dry run enabled; APK was built without publishing OTA to R2."

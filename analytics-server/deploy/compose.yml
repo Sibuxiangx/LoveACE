@@ -1,0 +1,15 @@
+services:
+  analytics:
+    image: localhost/loveace-analytics:latest
+    container_name: loveace_analytics_1
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - goace_default
+
+networks:
+  goace_default:
+    external: true

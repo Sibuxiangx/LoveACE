@@ -1,0 +1,16 @@
+FROM docker.io/library/golang:1.27.3 AS build
+ENV CGO_ENABLED=0 GOPROXY=https://goproxy.cn,direct
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -trimpath -ldflags="-s -w" -o /out/analytics-server ./cmd/analytics-server
+
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates tzdata \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/analytics-server /usr/local/bin/analytics-server
+USER 65534
+EXPOSE 8081
+ENTRYPOINT ["/usr/local/bin/analytics-server"]

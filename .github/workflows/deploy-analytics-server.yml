@@ -1,0 +1,86 @@
+name: Deploy Analytics Server
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "analytics-server/**"
+      - ".github/workflows/deploy-analytics-server.yml"
+
+concurrency:
+  group: deploy-analytics-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Go tests
+        working-directory: analytics-server
+        run: go test -v ./...
+
+      - name: Deploy to production server
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.ANALYTICS_DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.ANALYTICS_DEPLOY_HOST }}
+          SSH_PORT: ${{ secrets.ANALYTICS_DEPLOY_PORT }}
+          ANALYTICS_DATABASE_URL: ${{ secrets.ANALYTICS_DATABASE_URL }}
+          ANALYTICS_API_KEY: ${{ secrets.ANALYTICS_API_KEY }}
+          ANALYTICS_SIGNING_SECRET: ${{ secrets.ANALYTICS_SIGNING_SECRET }}
+          ANALYTICS_IP_HASH_SALT: ${{ secrets.ANALYTICS_IP_HASH_SALT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          HOST="${SSH_HOST:?ANALYTICS_DEPLOY_HOST secret is required}"
+          PORT="${SSH_PORT:?ANALYTICS_DEPLOY_PORT secret is required}"
+          ssh-keyscan -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          # Build .env locally in runner memory/tmp without echoing secrets
+          ENV_TMP="$(mktemp)"
+          trap 'rm -f "$ENV_TMP" ~/.ssh/deploy_key' EXIT
+          umask 077
+          cat > "$ENV_TMP" <<EOF
+          ANALYTICS_ADDR=:8081
+          ANALYTICS_DATABASE_URL=${ANALYTICS_DATABASE_URL}
+          ANALYTICS_API_KEY=${ANALYTICS_API_KEY}
+          ANALYTICS_SIGNING_SECRET=${ANALYTICS_SIGNING_SECRET}
+          ANALYTICS_IP_HASH_SALT=${ANALYTICS_IP_HASH_SALT}
+          CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
+          CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+          ANALYTICS_ARCHIVE_BUCKET=loveace-analytics-archive
+          ANALYTICS_DIAGNOSTICS_BUCKET=loveace-diagnostics
+          ANALYTICS_DIAGNOSTICS_PUBLIC_BASE=https://diagnostics.loveace.top
+          RAW_RETENTION_DAYS=1
+          DAILY_ARCHIVE_HOUR_CST=3
+          DAILY_ARCHIVE_MINUTE_CST=30
+          EOF
+
+          ssh -i ~/.ssh/deploy_key -p "$PORT" "root@${HOST}" 'mkdir -p /root/loveace-analytics/src'
+          scp -i ~/.ssh/deploy_key -P "$PORT" "$ENV_TMP" "root@${HOST}:/root/loveace-analytics/.env"
+          scp -i ~/.ssh/deploy_key -P "$PORT" analytics-server/deploy/compose.yml "root@${HOST}:/root/loveace-analytics/compose.yml"
+
+          tar -C analytics-server -cf - . | ssh -i ~/.ssh/deploy_key -p "$PORT" "root@${HOST}" '
+            set -euo pipefail
+            chmod 600 /root/loveace-analytics/.env
+            rm -rf /root/loveace-analytics/src
+            mkdir -p /root/loveace-analytics/src
+            tar -xf - -C /root/loveace-analytics/src
+            cd /root/loveace-analytics/src
+            podman build -f Containerfile -t localhost/loveace-analytics:latest .
+            podman rm -f loveace_analytics_1 2>/dev/null || true
+            /usr/local/bin/podman-compose -p loveace-analytics -f /root/loveace-analytics/compose.yml up -d
+            sleep 2
+            curl -fsS http://127.0.0.1:8081/healthz
+            echo ""
+            podman logs --tail 10 loveace_analytics_1
+          '
