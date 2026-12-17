@@ -386,7 +386,7 @@ func aggregateRows(rows []EventRow) ([]rollupCountVal, []rollupIdentVal) {
 			addIdent("day", day, "total", "", "", "", "user", sh)
 			addIdent("hour", hour, "trend", "", "", "", "user", sh)
 			addIdent("day", day, "platform", platform, platform, "", "user", sh)
-			if row.GradePrefix != nil && *row.GradePrefix != "" {
+			if eventName == "login_success" && row.GradePrefix != nil && *row.GradePrefix != "" {
 				addIdent("day", day, "grade", cleanLabel(*row.GradePrefix), "", "", "user", sh)
 			}
 			if normalized != "" {
