@@ -16,15 +16,8 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import tech.loveace.appv3.MainActivity
 import tech.loveace.appv3.R
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 
 internal data class CoursePaletteResources(
     @DrawableRes val cardBg: Int,
@@ -146,70 +139,6 @@ internal fun bindExamCard(
     views.setTextViewText(daysId, exam.daysText())
 }
 
-internal data class WidgetScrollCommand(
-    val appWidgetId: Int,
-    val layoutResId: Int,
-    val listViewId: Int,
-    val targetPosition: Int,
-)
-
-/**
- * 协调延迟 setScrollPosition：
- * ListView 在 updateAppWidget / notifyAppWidgetViewDataChanged 后需等待子项布局完成再调用 setScrollPosition，
- * 否则 childCount == 0 会导致滚动被系统忽略。通过 generation 令牌避免快速缩放时的乱序覆盖。
- */
-internal object WidgetScrollScheduler {
-    private const val SCROLL_DELAY_MS = 450L
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val seq = AtomicLong(0L)
-    private val latestGenByWidgetId = ConcurrentHashMap<Int, Long>()
-
-    fun nextGeneration(appWidgetId: Int): Long {
-        val gen = seq.incrementAndGet()
-        latestGenByWidgetId[appWidgetId] = gen
-        return gen
-    }
-
-    fun applyScrollCommands(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        commands: List<Pair<WidgetScrollCommand, Long>>,
-    ) {
-        for ((cmd, gen) in commands) {
-            if (latestGenByWidgetId[cmd.appWidgetId] != gen) continue
-            val partial = RemoteViews(context.packageName, cmd.layoutResId).apply {
-                setScrollPosition(cmd.listViewId, cmd.targetPosition)
-            }
-            appWidgetManager.partiallyUpdateAppWidget(cmd.appWidgetId, partial)
-        }
-    }
-
-    fun scheduleScrolls(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        commands: List<Pair<WidgetScrollCommand, Long>>,
-        pendingResult: BroadcastReceiverPendingResult? = null,
-    ) {
-        if (commands.isEmpty()) {
-            pendingResult?.finish()
-            return
-        }
-        val appContext = context.applicationContext
-        scope.launch {
-            try {
-                delay(SCROLL_DELAY_MS)
-                applyScrollCommands(appContext, appWidgetManager, commands)
-            } finally {
-                pendingResult?.finish()
-            }
-        }
-    }
-}
-
-internal interface BroadcastReceiverPendingResult {
-    fun finish()
-}
-
 internal fun attachCollectionAdapter(
     context: Context,
     views: RemoteViews,
@@ -239,29 +168,23 @@ internal fun attachCollectionAdapter(
 }
 
 internal fun commitWidgetUpdate(
-    context: Context,
     appWidgetManager: AppWidgetManager,
     appWidgetId: Int,
-    layoutResId: Int,
     @IdRes listViewId: Int,
     views: RemoteViews,
     hasCollection: Boolean,
     shouldScroll: Boolean,
     targetPosition: Int,
-): Pair<WidgetScrollCommand, Long>? {
-    val gen = WidgetScrollScheduler.nextGeneration(appWidgetId)
-    if (hasCollection) {
-        views.setScrollPosition(listViewId, targetPosition)
+) {
+    // 使用 ListView.setSelection(@RemotableViewMethod) 在首次布局阶段同步定位，
+    // 避免额外调用 partiallyUpdateAppWidget 在 One UI 等桌面上触发 reapply 异常（载入窗口小部件时出现问题）。
+    if (hasCollection && shouldScroll && targetPosition > 0) {
+        views.setInt(listViewId, "setSelection", targetPosition)
     }
     appWidgetManager.updateAppWidget(appWidgetId, views)
     if (hasCollection && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         @Suppress("DEPRECATION")
         appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, listViewId)
-    }
-    return if (hasCollection && shouldScroll) {
-        WidgetScrollCommand(appWidgetId, layoutResId, listViewId, targetPosition) to gen
-    } else {
-        null
     }
 }
 
@@ -272,7 +195,7 @@ abstract class BaseTimetableWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         options: Bundle,
-    ): Pair<WidgetScrollCommand, Long>?
+    )
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action in REFRESH_ACTIONS) {
@@ -314,19 +237,9 @@ abstract class BaseTimetableWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
         overrideOptions: Map<Int, Bundle> = emptyMap(),
     ) {
-        val commands = mutableListOf<Pair<WidgetScrollCommand, Long>>()
         for (appWidgetId in appWidgetIds) {
             val options = overrideOptions[appWidgetId] ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
-            buildAndCommitUpdate(context, appWidgetManager, appWidgetId, options)?.let { commands.add(it) }
-        }
-        if (commands.isNotEmpty()) {
-            val rawPending = goAsync()
-            val wrapper = rawPending?.let { pr ->
-                object : BroadcastReceiverPendingResult {
-                    override fun finish() = pr.finish()
-                }
-            }
-            WidgetScrollScheduler.scheduleScrolls(context, appWidgetManager, commands, wrapper)
+            buildAndCommitUpdate(context, appWidgetManager, appWidgetId, options)
         }
     }
 

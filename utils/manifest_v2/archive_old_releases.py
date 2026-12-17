@@ -32,7 +32,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
-from urllib.parse import urlsplit
+from urllib.error import HTTPError
+from urllib.parse import quote, urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 import opendal
 
@@ -57,6 +59,144 @@ class StorageConfig:
     region: str
     source_bucket: str
     archive_bucket: str
+    cf_account_id: str | None = None
+    cf_api_token: str | None = None
+
+    @property
+    def has_s3_credentials(self) -> bool:
+        return bool(self.endpoint and self.access_key and self.secret_key)
+
+    @property
+    def has_cf_rest_credentials(self) -> bool:
+        return bool(self.cf_account_id and self.cf_api_token)
+
+
+@dataclass(frozen=True)
+class _RestMetadata:
+    content_length: int
+    is_file: bool = True
+
+
+@dataclass(frozen=True)
+class _RestEntry:
+    path: str
+    metadata: _RestMetadata
+
+
+class CloudflareR2RestOperator:
+    """Minimal operator backed by Cloudflare's R2 REST API (v4).
+
+    Allows accessing any R2 bucket using an account-wide ``CLOUDFLARE_API_TOKEN``
+    (Workers R2 Storage: Edit) even when S3 keys are scoped to a single bucket.
+    """
+
+    def __init__(self, account_id: str, api_token: str, bucket: str, timeout: int = 300):
+        self.account_id = account_id
+        self.api_token = api_token
+        self.bucket = bucket
+        self.timeout = timeout
+        self._base_url = (
+            f"https://api.cloudflare.com/client/v4/accounts/"
+            f"{quote(account_id, safe='')}/r2/buckets/{quote(bucket, safe='')}/objects"
+        )
+
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        headers = {"Authorization": f"Bearer {self.api_token}"}
+        if extra:
+            headers.update(extra)
+        return headers
+
+    def _object_url(self, key: str) -> str:
+        return f"{self._base_url}/{quote(key.lstrip('/'), safe='/')}"
+
+    def _list_page(self, prefix: str, *, per_page: int = 1000, cursor: str | None = None) -> dict:
+        params: dict[str, str] = {"prefix": prefix, "per_page": str(per_page)}
+        if cursor:
+            params["cursor"] = cursor
+        url = f"{self._base_url}?{urlencode(params)}"
+        req = Request(url, headers=self._headers(), method="GET")
+        with urlopen(req, timeout=self.timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if not payload.get("success", False):
+            raise RuntimeError(f"Cloudflare R2 list failed for {self.bucket}/{prefix}: {payload.get('errors')}")
+        return payload
+
+    def stat(self, key: str) -> _RestMetadata:
+        # Cloudflare R2 REST API does not support HEAD on /objects/{key} (405);
+        # query the list endpoint with exact key as prefix instead.
+        normalized = key.lstrip("/")
+        cursor: str | None = None
+        while True:
+            payload = self._list_page(normalized, per_page=100, cursor=cursor)
+            for item in payload.get("result") or []:
+                if item.get("key") == normalized:
+                    return _RestMetadata(content_length=int(item.get("size", 0)), is_file=True)
+            result_info = payload.get("result_info") or {}
+            if not result_info.get("is_truncated") or not result_info.get("cursor"):
+                break
+            cursor = str(result_info["cursor"])
+        raise opendal.exceptions.NotFound(f"Object not found in {self.bucket}: {normalized}")
+
+    def scan(self, prefix: str) -> list[_RestEntry]:
+        entries: list[_RestEntry] = []
+        cursor: str | None = None
+        while True:
+            payload = self._list_page(prefix, per_page=1000, cursor=cursor)
+            for item in payload.get("result") or []:
+                key = item.get("key")
+                if not isinstance(key, str):
+                    continue
+                entries.append(
+                    _RestEntry(
+                        path=key,
+                        metadata=_RestMetadata(
+                            content_length=int(item.get("size", 0)),
+                            is_file=not key.endswith("/"),
+                        ),
+                    )
+                )
+            result_info = payload.get("result_info") or {}
+            if not result_info.get("is_truncated") or not result_info.get("cursor"):
+                break
+            cursor = str(result_info["cursor"])
+        return entries
+
+    def read(self, key: str) -> bytes:
+        req = Request(self._object_url(key), headers=self._headers(), method="GET")
+        try:
+            with urlopen(req, timeout=self.timeout) as resp:
+                return resp.read()
+        except HTTPError as exc:
+            if exc.code == 404:
+                raise opendal.exceptions.NotFound(f"Object not found in {self.bucket}: {key}") from exc
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Cloudflare R2 GET {self.bucket}/{key} failed ({exc.code}): {body}") from exc
+
+    def write(self, key: str, data: bytes, *, content_type: str = "application/octet-stream") -> None:
+        headers = self._headers(
+            {
+                "Content-Type": content_type,
+                "Content-Length": str(len(data)),
+            }
+        )
+        req = Request(self._object_url(key), data=data, headers=headers, method="PUT")
+        try:
+            with urlopen(req, timeout=self.timeout) as resp:
+                resp.read()
+        except HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Cloudflare R2 PUT {self.bucket}/{key} failed ({exc.code}): {body}") from exc
+
+    def delete(self, key: str) -> None:
+        req = Request(self._object_url(key), headers=self._headers(), method="DELETE")
+        try:
+            with urlopen(req, timeout=self.timeout) as resp:
+                resp.read()
+        except HTTPError as exc:
+            if exc.code == 404:
+                return
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Cloudflare R2 DELETE {self.bucket}/{key} failed ({exc.code}): {body}") from exc
 
 
 @dataclass(frozen=True)
@@ -198,23 +338,26 @@ def resolve_storage_config(
     source_bucket: str | None,
     archive_bucket: str,
 ) -> StorageConfig:
-    """Resolve S3/R2 credentials from S3_* or R2_* env vars (with .env fallback)."""
+    """Resolve S3/R2 and optional Cloudflare R2 REST credentials from env vars (with .env fallback)."""
     settings = get_settings()
 
     endpoint = (
         os.environ.get("S3_ENDPOINT")
         or os.environ.get("R2_ENDPOINT")
         or settings.s3_endpoint
+        or ""
     )
     access_key = (
         os.environ.get("S3_ACCESS_KEY")
         or os.environ.get("R2_ACCESS_KEY_ID")
         or settings.s3_access_key
+        or ""
     )
     secret_key = (
         os.environ.get("S3_SECRET_KEY")
         or os.environ.get("R2_SECRET_ACCESS_KEY")
         or settings.s3_secret_key
+        or ""
     )
     region = (
         os.environ.get("S3_REGION")
@@ -227,15 +370,23 @@ def resolve_storage_config(
         or os.environ.get("S3_BUCKET")
         or os.environ.get("R2_BUCKET")
         or settings.s3_bucket
+        or ""
     )
+    cf_account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or None
+    cf_api_token = os.environ.get("CLOUDFLARE_API_TOKEN") or None
+
+    has_s3 = bool(endpoint and access_key and secret_key)
+    has_cf_rest = bool(cf_account_id and cf_api_token)
 
     missing = []
-    if not endpoint:
-        missing.append("S3_ENDPOINT / R2_ENDPOINT")
-    if not access_key:
-        missing.append("S3_ACCESS_KEY / R2_ACCESS_KEY_ID")
-    if not secret_key:
-        missing.append("S3_SECRET_KEY / R2_SECRET_ACCESS_KEY")
+    if not has_s3 and not has_cf_rest:
+        if not endpoint:
+            missing.append("S3_ENDPOINT / R2_ENDPOINT")
+        if not access_key:
+            missing.append("S3_ACCESS_KEY / R2_ACCESS_KEY_ID")
+        if not secret_key:
+            missing.append("S3_SECRET_KEY / R2_SECRET_ACCESS_KEY")
+        missing.append("(or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN)")
     if not resolved_source:
         missing.append("--source-bucket / S3_BUCKET / R2_BUCKET")
     if not archive_bucket:
@@ -255,18 +406,41 @@ def resolve_storage_config(
         region=region,
         source_bucket=resolved_source,
         archive_bucket=archive_bucket,
+        cf_account_id=cf_account_id,
+        cf_api_token=cf_api_token,
     )
 
 
-def create_operator(config: StorageConfig, bucket: str) -> opendal.Operator:
-    return opendal.Operator(
-        "s3",
-        endpoint=config.endpoint,
-        access_key_id=config.access_key,
-        secret_access_key=config.secret_key,
-        bucket=bucket,
-        region=config.region,
-    )
+def create_operator(
+    config: StorageConfig,
+    bucket: str,
+    *,
+    prefer_cf_rest: bool = False,
+) -> opendal.Operator | CloudflareR2RestOperator:
+    if prefer_cf_rest and config.has_cf_rest_credentials:
+        assert config.cf_account_id is not None and config.cf_api_token is not None
+        return CloudflareR2RestOperator(
+            account_id=config.cf_account_id,
+            api_token=config.cf_api_token,
+            bucket=bucket,
+        )
+    if config.has_s3_credentials:
+        return opendal.Operator(
+            "s3",
+            endpoint=config.endpoint,
+            access_key_id=config.access_key,
+            secret_access_key=config.secret_key,
+            bucket=bucket,
+            region=config.region,
+        )
+    if config.has_cf_rest_credentials:
+        assert config.cf_account_id is not None and config.cf_api_token is not None
+        return CloudflareR2RestOperator(
+            account_id=config.cf_account_id,
+            api_token=config.cf_api_token,
+            bucket=bucket,
+        )
+    raise ValueError("No valid storage credentials configured")
 
 
 def stat_size(op: opendal.Operator, key: str) -> int | None:
@@ -527,7 +701,7 @@ def main(argv: list[str] | None = None) -> int:
         archive_bucket=args.archive_bucket,
     )
     source_op = create_operator(config, config.source_bucket)
-    archive_op = create_operator(config, config.archive_bucket)
+    archive_op = create_operator(config, config.archive_bucket, prefer_cf_rest=True)
     run_archive(
         source_op=source_op,
         archive_op=archive_op,

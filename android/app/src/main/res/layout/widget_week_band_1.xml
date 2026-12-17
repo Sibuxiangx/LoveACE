@@ -40,7 +40,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d1_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -94,7 +94,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d2_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -148,7 +148,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d3_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -202,7 +202,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d4_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -256,7 +256,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d5_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -310,7 +310,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d6_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"
@@ -364,7 +364,7 @@
             android:orientation="horizontal"
             android:paddingStart="3dp">
 
-            <View
+            <FrameLayout
                 android:id="@+id/wb_d7_slot0_accent"
                 android:layout_width="3dp"
                 android:layout_height="match_parent"

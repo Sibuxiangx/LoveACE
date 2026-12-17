@@ -18,7 +18,7 @@
         android:paddingEnd="8dp"
         android:paddingBottom="8dp">
 
-        <View
+        <FrameLayout
             android:id="@+id/day_course_accent"
             android:layout_width="3dp"
             android:layout_height="36dp"

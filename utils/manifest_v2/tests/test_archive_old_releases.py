@@ -139,6 +139,43 @@ class StorageConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 aor.resolve_storage_config("loveace-release", "loveace-release")
 
+    def test_resolve_storage_config_allows_cf_rest_only(self):
+        env = {
+            "CLOUDFLARE_ACCOUNT_ID": "acct-123",
+            "CLOUDFLARE_API_TOKEN": "token-abc",
+        }
+        with mock.patch.dict(os.environ, env, clear=True):
+            with mock.patch.object(aor, "get_settings") as mock_settings:
+                mock_settings.return_value = mock.Mock(
+                    s3_endpoint="",
+                    s3_access_key="",
+                    s3_secret_key="",
+                    s3_bucket="",
+                    s3_region="",
+                )
+                cfg = aor.resolve_storage_config("loveace-release", "loveace-release-archive")
+        self.assertFalse(cfg.has_s3_credentials)
+        self.assertTrue(cfg.has_cf_rest_credentials)
+        source_op = aor.create_operator(cfg, cfg.source_bucket)
+        archive_op = aor.create_operator(cfg, cfg.archive_bucket, prefer_cf_rest=True)
+        self.assertIsInstance(source_op, aor.CloudflareR2RestOperator)
+        self.assertIsInstance(archive_op, aor.CloudflareR2RestOperator)
+
+    def test_create_operator_prefers_cf_rest_for_archive_when_both_present(self):
+        cfg = aor.StorageConfig(
+            endpoint="https://example.r2.cloudflarestorage.com",
+            access_key="key",
+            secret_key="secret",
+            region="auto",
+            source_bucket="loveace-release",
+            archive_bucket="loveace-release-archive",
+            cf_account_id="acct-123",
+            cf_api_token="token-abc",
+        )
+        archive_op = aor.create_operator(cfg, cfg.archive_bucket, prefer_cf_rest=True)
+        self.assertIsInstance(archive_op, aor.CloudflareR2RestOperator)
+        self.assertEqual(archive_op.bucket, "loveace-release-archive")
+
 
 class ArchiveWorkflowTests(unittest.TestCase):
     def _seed_source(self) -> tuple[opendal.Operator, opendal.Operator]:

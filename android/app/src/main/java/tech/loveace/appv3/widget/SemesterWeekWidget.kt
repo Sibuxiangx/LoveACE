@@ -125,11 +125,10 @@ object SemesterWeekWidget {
         if (ids.isEmpty()) return
         val state = safeFetchWidgetState(context)
         val nowMinute = currentMinuteOfDay()
-        val commands = ids.toList().mapNotNull { id ->
+        for (id in ids) {
             val options = manager.getAppWidgetOptions(id)
             buildAndCommit(context, manager, id, options, state, nowMinute)
         }
-        WidgetScrollScheduler.scheduleScrolls(context, manager, commands)
     }
 
     internal fun buildAndCommit(
@@ -139,7 +138,7 @@ object SemesterWeekWidget {
         options: Bundle,
         state: WidgetState = safeFetchWidgetState(context),
         nowMinute: Int = currentMinuteOfDay(),
-    ): Pair<WidgetScrollCommand, Long>? {
+    ) {
         val views = RemoteViews(context.packageName, R.layout.widget_semester_week)
         views.setOnClickPendingIntent(android.R.id.background, buildRootClickPendingIntent(context, REQUEST_CODE_WEEK_ROOT))
         views.setPendingIntentTemplate(R.id.week_band_list, buildListTemplatePendingIntent(context, REQUEST_CODE_WEEK_LIST))
@@ -284,11 +283,9 @@ object SemesterWeekWidget {
             }
         }
 
-        return commitWidgetUpdate(
-            context = context,
+        commitWidgetUpdate(
             appWidgetManager = appWidgetManager,
             appWidgetId = appWidgetId,
-            layoutResId = R.layout.widget_semester_week,
             listViewId = R.id.week_band_list,
             views = views,
             hasCollection = hasList,
@@ -600,6 +597,7 @@ class SemesterWeekWidgetReceiver : BaseTimetableWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         options: Bundle,
-    ): Pair<WidgetScrollCommand, Long>? =
+    ) {
         SemesterWeekWidget.buildAndCommit(context, appWidgetManager, appWidgetId, options)
+    }
 }

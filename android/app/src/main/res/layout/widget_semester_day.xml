@@ -49,7 +49,7 @@
                 android:textColor="@color/widget_on_surface_variant"
                 android:textSize="11sp" />
 
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
@@ -109,7 +109,7 @@
             </FrameLayout>
         </LinearLayout>
 
-        <View
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginStart="8dp"
@@ -195,7 +195,7 @@
             android:paddingBottom="8dp"
             android:visibility="gone">
 
-            <View
+            <FrameLayout
                 android:id="@+id/day_next_accent"
                 android:layout_width="3dp"
                 android:layout_height="30dp"
