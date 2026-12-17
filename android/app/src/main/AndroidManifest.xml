@@ -52,12 +52,6 @@
                 android:value="Persistent course schedule notification for students" />
         </service>
 
-        <!-- 课程表小组件列表适配服务（Android 8–11 兼容回退） -->
-        <service
-            android:name=".widget.TimetableRemoteViewsService"
-            android:permission="android.permission.BIND_REMOTEVIEWS"
-            android:exported="false" />
-
         <!-- 学期单日小组件 -->
         <receiver
             android:name=".widget.SemesterDayWidgetReceiver"

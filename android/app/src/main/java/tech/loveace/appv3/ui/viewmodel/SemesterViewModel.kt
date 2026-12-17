@@ -2,6 +2,7 @@ package tech.loveace.appv3.ui.viewmodel
 
 import android.app.Application
 import android.util.Log
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,8 +76,8 @@ class SemesterViewModel(application: Application) : AndroidViewModel(application
                 WidgetDataStore.saveSemesterJson(getApplication(), rawText)
                 _uiState.value = SemesterUiState(computeStatus(data))
                 // 请求刷新 widget
-                SemesterDayWidget.updateAll(getApplication())
-                SemesterWeekWidget.updateAll(getApplication())
+                SemesterDayWidget().updateAll(getApplication())
+                SemesterWeekWidget().updateAll(getApplication())
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load semester info", e)
                 _uiState.value = SemesterUiState(SemesterStatus.Error("无法获取学期信息"))

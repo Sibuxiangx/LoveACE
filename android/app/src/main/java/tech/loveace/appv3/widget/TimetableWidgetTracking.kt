@@ -1,11 +1,5 @@
 package tech.loveace.appv3.widget
 
-import android.appwidget.AppWidgetManager
-import android.os.Build
-import android.os.Bundle
-import android.util.SizeF
-import androidx.core.os.BundleCompat
-
 /** 日课表时间追踪结果 */
 internal data class DayTrackResult(
     val targetIndex: Int,
@@ -13,33 +7,73 @@ internal data class DayTrackResult(
     val nextIndex: Int?,
 )
 
-/** 日课表自动定位计划 */
-internal data class DayScrollPlan(
-    val targetIndex: Int,
-    val shouldScroll: Boolean,
-    val activeIndex: Int?,
-    val nextIndex: Int?,
+/** 日课表展示条目（供 Glance LazyColumn 直接渲染） */
+internal data class DayDisplayItem(
+    val originalIndex: Int,
+    val course: WidgetCourseEntry,
+    val isActive: Boolean,
+    val isNext: Boolean,
 )
 
-/** 周课表按连续节次分组的横向时间带（行高为 1..3 节，避免跨节课程块被拆断） */
-internal data class WeekSessionBand(
+/** 日课表展示计划：空间不足时将已结束课程折叠、当前/下一节置顶在 index 0 */
+internal data class DayDisplayPlan(
+    val items: List<DayDisplayItem>,
+    val collapsedPastCount: Int,
+    val isConstrained: Boolean,
+    val canToggleAll: Boolean,
+    val showingAll: Boolean,
+)
+
+/** 学校 1..10 节作息对应的 3 个自然时段 */
+internal enum class WeekPeriod(
+    val key: String,
+    val label: String,
     val startSession: Int,
     val endSession: Int,
+) {
+    MORNING("morning", "上午", 1, 4),
+    AFTERNOON("afternoon", "下午", 5, 8),
+    EVENING("evening", "晚上", 9, 10),
+}
+
+/** 周课表时段切换模式 */
+internal enum class WeekPeriodMode(val key: String) {
+    AUTO("auto"),
+    ALL("all"),
+    MORNING("morning"),
+    AFTERNOON("afternoon"),
+    EVENING("evening");
+
+    companion object {
+        fun fromKey(key: String?): WeekPeriodMode =
+            entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
+
+/** 周课表单个时段块（对应 Glance LazyColumn 的 1 个轻量 item） */
+internal data class WeekPeriodBlock(
+    val period: WeekPeriod,
+    val startSession: Int,
+    val endSession: Int,
+    val isCurrent: Boolean,
 ) {
     val rowCount: Int get() = endSession - startSession + 1
 }
 
-/** 周课表自动定位计划 */
-internal data class WeekScrollPlan(
-    val targetBandIndex: Int,
-    val targetSession: Int,
-    val shouldScroll: Boolean,
+/** 周课表展示计划：空间不足时将当前时段块置顶到 index 0，同时保留其余时段可向下滑动 */
+internal data class WeekDisplayPlan(
+    val blocks: List<WeekPeriodBlock>,
+    val currentPeriod: WeekPeriod,
+    val trackedSession: Int,
+    val isConstrained: Boolean,
+    val activeMode: WeekPeriodMode,
 )
 
-private const val DAY_HEADER_ESTIMATE_DP = 72
+private const val DAY_HEADER_ESTIMATE_DP = 76
 private const val DAY_CARD_ESTIMATE_DP = 64
-private const val WEEK_HEADER_ESTIMATE_DP = 46
-private const val WEEK_ROW_HEIGHT_DP = 36
+private const val WEEK_HEADER_ESTIMATE_DP = 52
+private const val WEEK_ROW_HEIGHT_DP = 34
+private const val WEEK_SECTION_HEADER_DP = 18
 private const val ENDING_FOOTER_ESTIMATE_DP = 16
 
 /**
@@ -91,59 +125,13 @@ internal fun findCurrentOrUpcomingSession(
     return cappedMax
 }
 
-/**
- * 将 1..maxSession（最多 10 节）切分为高度为 1..3 节的连续时间带，
- * 保证 2~3 节连堂课完整留在同一行内、不会在 ListView 行边界被截断。
- */
-internal fun buildWeekSessionBands(
-    grid: Map<String, WidgetGridCell>,
-    maxSession: Int,
-): List<WeekSessionBand> {
+internal fun findCurrentWeekPeriod(nowMinute: Int, maxSession: Int): WeekPeriod {
     val cappedMax = maxSession.coerceIn(1, MAX_WIDGET_SESSION)
-    val spans = grid.values
-        .asSequence()
-        .map { it.entry.sessionStart.coerceAtLeast(1) to it.entry.sessionEnd.coerceAtMost(cappedMax) }
-        .filter { (s, e) -> e >= s && (e - s + 1) in 2..3 }
-        .distinct()
-        .toList()
-
-    val bands = mutableListOf<WeekSessionBand>()
-    var start = 1
-    while (start <= cappedMax) {
-        val hasCrossFromStart = spans.any { (cStart, cEnd) -> cStart <= start && cEnd >= start + 1 }
-        val crossesNextBoundary = spans.any { (cStart, cEnd) -> cStart == start + 1 && cEnd > start + 1 }
-        var end = if (start % 2 == 1 && !(!hasCrossFromStart && crossesNextBoundary)) {
-            minOf(cappedMax, start + 1)
-        } else {
-            start
-        }
-
-        var changed = true
-        while (changed) {
-            changed = false
-            for ((cStart, cEnd) in spans) {
-                if (cStart in start..end && cEnd > end && (cEnd - start + 1) <= 3) {
-                    end = cEnd
-                    changed = true
-                }
-            }
-        }
-        bands.add(WeekSessionBand(start, end))
-        start = end + 1
-    }
-    return bands
-}
-
-internal fun findTargetWeekBandIndex(
-    bands: List<WeekSessionBand>,
-    targetSession: Int,
-): Int {
-    if (bands.isEmpty()) return 0
-    val idx = bands.indexOfFirst { targetSession in it.startSession..it.endSession }
+    val session = findCurrentOrUpcomingSession(nowMinute, cappedMax)
     return when {
-        idx >= 0 -> idx
-        targetSession < bands.first().startSession -> 0
-        else -> bands.lastIndex
+        session <= 4 -> WeekPeriod.MORNING
+        session <= 8 || cappedMax <= 8 -> WeekPeriod.AFTERNOON
+        else -> WeekPeriod.EVENING
     }
 }
 
@@ -153,90 +141,124 @@ internal fun estimateDayRequiredHeightDp(courseCount: Int, isEnding: Boolean): I
 }
 
 internal fun estimateWeekRequiredHeightDp(maxSession: Int, isEnding: Boolean): Int {
+    val cappedMax = maxSession.coerceIn(1, MAX_WIDGET_SESSION)
+    val sectionCount = if (cappedMax > 8) 3 else 2
     val footer = if (isEnding) ENDING_FOOTER_ESTIMATE_DP else 0
-    return WEEK_HEADER_ESTIMATE_DP + footer + maxSession.coerceIn(1, MAX_WIDGET_SESSION) * WEEK_ROW_HEIGHT_DP
+    return WEEK_HEADER_ESTIMATE_DP + footer +
+        cappedMax * WEEK_ROW_HEIGHT_DP +
+        sectionCount * WEEK_SECTION_HEADER_DP
 }
 
 internal fun isHeightConstrained(availableHeightDp: Int?, requiredHeightDp: Int): Boolean {
-    if (availableHeightDp == null) return true
+    if (availableHeightDp == null || availableHeightDp <= 0) return true
     return availableHeightDp < requiredHeightDp
 }
 
-internal fun computeDayScrollPlan(
+internal fun buildDayDisplayPlan(
     courses: List<WidgetCourseEntry>,
     nowMinute: Int,
     isEnding: Boolean,
     availableHeightDp: Int?,
-): DayScrollPlan {
+    showAllOverride: Boolean = false,
+): DayDisplayPlan {
     val track = findDayTrackState(courses, nowMinute)
     val constrained = isHeightConstrained(
         availableHeightDp = availableHeightDp,
         requiredHeightDp = estimateDayRequiredHeightDp(courses.size, isEnding),
     )
-    return DayScrollPlan(
-        targetIndex = if (constrained) track.targetIndex else 0,
-        shouldScroll = constrained && track.targetIndex > 0,
-        activeIndex = track.activeIndex,
-        nextIndex = track.nextIndex,
+    val canToggleAll = constrained && track.targetIndex > 0
+    val shouldCollapse = canToggleAll && !showAllOverride
+    val startIndex = if (shouldCollapse) track.targetIndex else 0
+
+    val items = courses.drop(startIndex).mapIndexed { offset, course ->
+        val origIdx = startIndex + offset
+        DayDisplayItem(
+            originalIndex = origIdx,
+            course = course,
+            isActive = origIdx == track.activeIndex,
+            isNext = origIdx == track.nextIndex,
+        )
+    }
+
+    return DayDisplayPlan(
+        items = items,
+        collapsedPastCount = if (shouldCollapse) track.targetIndex else 0,
+        isConstrained = constrained,
+        canToggleAll = canToggleAll,
+        showingAll = !shouldCollapse,
     )
 }
 
-internal fun computeWeekScrollPlan(
-    bands: List<WeekSessionBand>,
+internal fun buildWeekDisplayPlan(
     maxSession: Int,
     nowMinute: Int,
     isEnding: Boolean,
     availableHeightDp: Int?,
-): WeekScrollPlan {
-    val targetSession = findCurrentOrUpcomingSession(nowMinute, maxSession)
-    val bandIdx = findTargetWeekBandIndex(bands, targetSession)
+    mode: WeekPeriodMode = WeekPeriodMode.AUTO,
+): WeekDisplayPlan {
+    val cappedMax = maxSession.coerceIn(1, MAX_WIDGET_SESSION)
+    val trackedSession = findCurrentOrUpcomingSession(nowMinute, cappedMax)
+    val currentPeriod = findCurrentWeekPeriod(nowMinute, cappedMax)
     val constrained = isHeightConstrained(
         availableHeightDp = availableHeightDp,
-        requiredHeightDp = estimateWeekRequiredHeightDp(maxSession, isEnding),
+        requiredHeightDp = estimateWeekRequiredHeightDp(cappedMax, isEnding),
     )
-    return WeekScrollPlan(
-        targetBandIndex = if (constrained) bandIdx else 0,
-        targetSession = targetSession,
-        shouldScroll = constrained && bandIdx > 0,
-    )
-}
 
-/**
- * 从 AppWidget options 中提取当前方向下可用高度（dp）。
- * 竖屏时高度对应 MAX_HEIGHT（横屏对应 MIN_HEIGHT），未上报尺寸时返回 null。
- */
-internal fun resolveWidgetHeightDp(options: Bundle?, isLandscape: Boolean): Int? {
-    if (options == null) return null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val sizes = BundleCompat.getParcelableArrayList(
-            options,
-            AppWidgetManager.OPTION_APPWIDGET_SIZES,
-            SizeF::class.java,
+    val chronological = buildList {
+        add(
+            WeekPeriodBlock(
+                period = WeekPeriod.MORNING,
+                startSession = 1,
+                endSession = minOf(4, cappedMax),
+                isCurrent = currentPeriod == WeekPeriod.MORNING,
+            )
         )
-        if (!sizes.isNullOrEmpty()) {
-            val picked = if (isLandscape) {
-                sizes.filter { it.width >= it.height }.minByOrNull { it.height }
-                    ?: sizes.minByOrNull { it.height }
-            } else {
-                sizes.filter { it.height >= it.width }.maxByOrNull { it.height }
-                    ?: sizes.maxByOrNull { it.height }
-            }
-            val height = picked?.height?.toInt() ?: 0
-            if (height > 0) return height
+        if (cappedMax >= 5) {
+            add(
+                WeekPeriodBlock(
+                    period = WeekPeriod.AFTERNOON,
+                    startSession = 5,
+                    endSession = minOf(8, cappedMax),
+                    isCurrent = currentPeriod == WeekPeriod.AFTERNOON,
+                )
+            )
+        }
+        if (cappedMax >= 9) {
+            add(
+                WeekPeriodBlock(
+                    period = WeekPeriod.EVENING,
+                    startSession = 9,
+                    endSession = minOf(10, cappedMax),
+                    isCurrent = currentPeriod == WeekPeriod.EVENING,
+                )
+            )
         }
     }
-    val primaryKey = if (isLandscape) {
-        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+
+    val effectiveMode = if (!constrained && mode == WeekPeriodMode.AUTO) {
+        WeekPeriodMode.ALL
     } else {
-        AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+        mode
     }
-    val fallbackKey = if (isLandscape) {
-        AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+
+    val ordered = if (effectiveMode == WeekPeriodMode.ALL) {
+        chronological
     } else {
-        AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        val leadPeriod = when (effectiveMode) {
+            WeekPeriodMode.MORNING -> WeekPeriod.MORNING
+            WeekPeriodMode.AFTERNOON -> WeekPeriod.AFTERNOON
+            WeekPeriodMode.EVENING -> WeekPeriod.EVENING
+            else -> currentPeriod
+        }
+        val leadIdx = chronological.indexOfFirst { it.period == leadPeriod }.takeIf { it >= 0 } ?: 0
+        chronological.drop(leadIdx) + chronological.take(leadIdx)
     }
-    val primary = options.getInt(primaryKey, 0)
-    if (primary > 0) return primary
-    val fallback = options.getInt(fallbackKey, 0)
-    return fallback.takeIf { it > 0 }
+
+    return WeekDisplayPlan(
+        blocks = ordered,
+        currentPeriod = currentPeriod,
+        trackedSession = trackedSession,
+        isConstrained = constrained,
+        activeMode = effectiveMode,
+    )
 }

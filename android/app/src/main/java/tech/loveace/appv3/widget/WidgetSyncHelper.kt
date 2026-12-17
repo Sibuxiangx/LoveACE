@@ -2,6 +2,8 @@ package tech.loveace.appv3.widget
 
 import android.content.Context
 import android.util.Log
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +40,9 @@ object WidgetSyncHelper {
         scheduleService: StudentScheduleService?,
     ) {
         try {
-            val hasDay = SemesterDayWidget.hasWidgets(context)
-            val hasWeek = SemesterWeekWidget.hasWidgets(context)
+            val manager = GlanceAppWidgetManager(context)
+            val hasDay = manager.getGlanceIds(SemesterDayWidget::class.java).isNotEmpty()
+            val hasWeek = manager.getGlanceIds(SemesterWeekWidget::class.java).isNotEmpty()
             val notifEnabled = try {
                 ThemePreferences(context).themeConfig.first().courseNotificationEnabled
             } catch (_: Exception) { false }
@@ -93,8 +96,8 @@ object WidgetSyncHelper {
             _snapshotVersion.update { it + 1 }
 
             // 4. 刷新 widget
-            if (hasDay) SemesterDayWidget.updateAll(context)
-            if (hasWeek) SemesterWeekWidget.updateAll(context)
+            if (hasDay) SemesterDayWidget().updateAll(context)
+            if (hasWeek) SemesterWeekWidget().updateAll(context)
             Log.d(TAG, "Widget update requested")
 
             // 5. 刷新常驻通知（重启服务以更新内容）
