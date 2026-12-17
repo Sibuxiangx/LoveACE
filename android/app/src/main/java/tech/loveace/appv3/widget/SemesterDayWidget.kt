@@ -254,31 +254,36 @@ private fun DayScheduleContent(
             val clickAction = actionStartActivity<MainActivity>(
                 actionParametersOf(NavTargetKey to "schedule")
             )
-            LazyColumn(
+            Box(
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .defaultWeight()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .defaultWeight(),
             ) {
-                items(
-                    items = plan.items,
-                    itemId = { it.originalIndex.toLong() },
-                ) { item ->
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp)
-                            .clickable(clickAction),
-                    ) {
-                        CourseCard(
-                            course = item.course,
-                            isDark = isDark,
-                            statusTag = when {
-                                item.isActive -> "正在上课"
-                                item.isNext -> "下一节"
-                                else -> null
-                            },
-                        )
+                LazyColumn(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    items(
+                        items = plan.items,
+                        itemId = { it.originalIndex.toLong() },
+                    ) { item ->
+                        Box(
+                            modifier = GlanceModifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .clickable(clickAction),
+                        ) {
+                            CourseCard(
+                                course = item.course,
+                                isDark = isDark,
+                                statusTag = when {
+                                    item.isActive -> "正在上课"
+                                    item.isNext -> "下一节"
+                                    else -> null
+                                },
+                            )
+                        }
                     }
                 }
             }

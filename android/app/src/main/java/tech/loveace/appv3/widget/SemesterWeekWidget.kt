@@ -331,25 +331,30 @@ private fun WeekGridContent(
         val clickAction = actionStartActivity<MainActivity>(
             actionParametersOf(NavTargetKey to "schedule")
         )
-        LazyColumn(
+        Box(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .defaultWeight()
-                .padding(horizontal = 1.dp),
+                .defaultWeight(),
         ) {
-            items(
-                items = plan.blocks,
-                itemId = { it.period.ordinal.toLong() },
-            ) { block ->
-                WeekPeriodBlockItem(
-                    block = block,
-                    grid = grid,
-                    todayDow = dayOfWeek,
-                    trackedSession = plan.trackedSession,
-                    showSectionHeader = plan.isConstrained,
-                    isDark = isDark,
-                    onClick = clickAction,
-                )
+            LazyColumn(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .padding(horizontal = 1.dp),
+            ) {
+                items(
+                    items = plan.blocks,
+                    itemId = { it.period.ordinal.toLong() },
+                ) { block ->
+                    WeekPeriodBlockItem(
+                        block = block,
+                        grid = grid,
+                        todayDow = dayOfWeek,
+                        trackedSession = plan.trackedSession,
+                        showSectionHeader = plan.isConstrained,
+                        isDark = isDark,
+                        onClick = clickAction,
+                    )
+                }
             }
         }
 
@@ -567,26 +572,25 @@ private fun CourseCell(
     val bgColor = ColorProvider(c.bg, c.bg)
     val borderColor = ColorProvider(c.border, c.border)
     val textColor = ColorProvider(c.text, c.text)
+    val rawAccentHeight = ROW_HEIGHT * rowSpan - 8.dp
+    val accentHeight = if (rawAccentHeight < 18.dp) 18.dp else rawAccentHeight
 
-    Box(
+    Row(
         modifier = modifier
             .cornerRadius(5.dp)
             .background(bgColor)
-            .padding(start = 3.dp),
+            .padding(start = 3.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = GlanceModifier
                 .width(3.dp)
-                .fillMaxHeight()
-                .padding(vertical = 3.dp)
+                .height(accentHeight)
                 .cornerRadius(2.dp)
                 .background(borderColor),
         ) {}
-        Column(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .padding(start = 5.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
-        ) {
+        Spacer(GlanceModifier.width(3.dp))
+        Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 truncateName(cell.entry.courseName),
                 style = TextStyle(color = textColor, fontSize = 8.sp, fontWeight = FontWeight.Bold),
