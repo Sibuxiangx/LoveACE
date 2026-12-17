@@ -7,30 +7,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
-import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
-import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -42,7 +33,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -51,11 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import tech.loveace.appv3.MainActivity
-import java.time.LocalDate
 
 private val NavTargetKey = ActionParameters.Key<String>("navigate_to")
-private val DayShowAllPrefKey = booleanPreferencesKey("day_show_all")
-private val DayShowAllDatePrefKey = stringPreferencesKey("day_show_all_date")
 private val WEEKDAY_LABELS = arrayOf("一", "二", "三", "四", "五", "六", "日")
 
 private val OnSurface = ColorProvider(Color(0xFF1C1B1F), Color(0xFFE6E1E5))
@@ -66,13 +53,8 @@ private val PrimaryContainer = ColorProvider(Color(0xFFEADDFF), Color(0xFF4F378B
 private val OnPrimaryContainer = ColorProvider(Color(0xFF21005D), Color(0xFFEADDFF))
 private val Outline = ColorProvider(Color(0x1F000000), Color(0x1FFFFFFF))
 private val DayRed = ColorProvider(Color(0xFFD32F2F), Color(0xFFEF5350))
-private val PillBg = ColorProvider(Color(0x146750A4), Color(0x24D0BCFF))
 
 class SemesterDayWidget : GlanceAppWidget() {
-
-    override val sizeMode: SizeMode = SizeMode.Exact
-    override val stateDefinition = PreferencesGlanceStateDefinition
-
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = try { fetchWidgetState(context) } catch (_: Exception) { WidgetState.Error }
         val isDark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -80,46 +62,12 @@ class SemesterDayWidget : GlanceAppWidget() {
         } else {
             false
         }
-        val nowMinute = currentMinuteOfDay()
-        val todayKey = LocalDate.now().toString()
-        provideContent {
-            val prefs = currentState<Preferences>()
-            val showAllOverride = prefs[DayShowAllDatePrefKey] == todayKey && (prefs[DayShowAllPrefKey] == true)
-            Content(
-                state = state,
-                isDark = isDark,
-                nowMinute = nowMinute,
-                showAllOverride = showAllOverride,
-            )
-        }
-    }
-}
-
-class ToggleDayShowAllAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
-        val todayKey = LocalDate.now().toString()
-        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val currentlyAll = prefs[DayShowAllDatePrefKey] == todayKey && (prefs[DayShowAllPrefKey] == true)
-            prefs.toMutablePreferences().apply {
-                this[DayShowAllDatePrefKey] = todayKey
-                this[DayShowAllPrefKey] = !currentlyAll
-            }
-        }
-        SemesterDayWidget().update(context, glanceId)
+        provideContent { Content(state, isDark) }
     }
 }
 
 @Composable
-private fun Content(
-    state: WidgetState,
-    isDark: Boolean,
-    nowMinute: Int,
-    showAllOverride: Boolean,
-) {
+private fun Content(state: WidgetState, isDark: Boolean) {
     val clickAction = actionStartActivity<MainActivity>(
         actionParametersOf(NavTargetKey to "schedule")
     )
@@ -132,7 +80,7 @@ private fun Content(
     ) {
         when (state) {
             is WidgetState.Vacation -> VacationContent(state)
-            is WidgetState.InSession -> DayScheduleContent(state, isDark, nowMinute, showAllOverride)
+            is WidgetState.InSession -> DayScheduleContent(state, isDark)
             is WidgetState.NoCourseToday -> NoCourseContent(state, isDark)
             is WidgetState.ExamWeek -> ExamWeekContent(state)
             is WidgetState.NoCache, is WidgetState.NotLoggedIn -> PlaceholderContent(
@@ -191,21 +139,7 @@ private fun PlaceholderContent(icon: String, title: String, subtitle: String) {
 // ── 今日课程列表 ──
 
 @Composable
-private fun DayScheduleContent(
-    state: WidgetState.InSession,
-    isDark: Boolean,
-    nowMinute: Int,
-    showAllOverride: Boolean,
-) {
-    val widgetHeightDp = LocalSize.current.height.value.toInt().takeIf { it > 0 }
-    val plan = buildDayDisplayPlan(
-        courses = state.todayCourses,
-        nowMinute = nowMinute,
-        isEnding = state.isEnding,
-        availableHeightDp = widgetHeightDp,
-        showAllOverride = showAllOverride,
-    )
-
+private fun DayScheduleContent(state: WidgetState.InSession, isDark: Boolean) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
         HeaderBar(
             weekText = "第${state.currentWeek}周",
@@ -221,36 +155,6 @@ private fun DayScheduleContent(
         if (state.todayCourses.isEmpty()) {
             PlaceholderContent("📚", "点击进入课程表", "尚未加载课程数据")
         } else {
-            if (plan.canToggleAll) {
-                val toggleText = if (plan.showingAll) {
-                    "正在显示全天 · 点此回到当前课程"
-                } else {
-                    "已上完 ${plan.collapsedPastCount} 节 · 点此展开全部"
-                }
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                        .clickable(actionRunCallback<ToggleDayShowAllAction>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .cornerRadius(6.dp)
-                            .background(PillBg)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            toggleText,
-                            style = TextStyle(color = Primary, fontSize = 10.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
             val clickAction = actionStartActivity<MainActivity>(
                 actionParametersOf(NavTargetKey to "schedule")
             )
@@ -264,25 +168,14 @@ private fun DayScheduleContent(
                         .fillMaxSize()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
-                    items(
-                        items = plan.items,
-                        itemId = { it.originalIndex.toLong() },
-                    ) { item ->
+                    items(state.todayCourses) { course ->
                         Box(
                             modifier = GlanceModifier
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
                                 .clickable(clickAction),
                         ) {
-                            CourseCard(
-                                course = item.course,
-                                isDark = isDark,
-                                statusTag = when {
-                                    item.isActive -> "正在上课"
-                                    item.isNext -> "下一节"
-                                    else -> null
-                                },
-                            )
+                            CourseCard(course, isDark)
                         }
                     }
                 }
@@ -468,11 +361,7 @@ private fun WeekdayIndicatorRow(weekDays: List<WeekDayInfo>) {
 }
 
 @Composable
-private fun CourseCard(
-    course: WidgetCourseEntry,
-    isDark: Boolean,
-    statusTag: String? = null,
-) {
+private fun CourseCard(course: WidgetCourseEntry, isDark: Boolean) {
     val c = course.paletteColor(isDark)
     val bgColor = ColorProvider(c.bg, c.bg)
     val borderColor = ColorProvider(c.border, c.border)
@@ -483,7 +372,7 @@ private fun CourseCard(
             .fillMaxWidth()
             .cornerRadius(8.dp)
             .background(bgColor)
-            .padding(start = 3.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 3.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -509,36 +398,11 @@ private fun CourseCard(
         Spacer(GlanceModifier.width(6.dp))
 
         Column(modifier = GlanceModifier.defaultWeight()) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    course.courseName,
-                    modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(color = OnSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-                if (statusTag != null) {
-                    Spacer(GlanceModifier.width(4.dp))
-                    Box(
-                        modifier = GlanceModifier
-                            .cornerRadius(4.dp)
-                            .background(PrimaryContainer)
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                    ) {
-                        Text(
-                            statusTag,
-                            style = TextStyle(
-                                color = OnPrimaryContainer,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            Text(
+                course.courseName,
+                style = TextStyle(color = OnSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
             if (course.location.isNotEmpty()) {
                 Text(
                     course.location,
