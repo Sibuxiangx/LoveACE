@@ -59,10 +59,12 @@ fun WidgetSemesterItem.displayName(): String {
 
 // ── 节次时间映射 ──
 
+internal const val MAX_WIDGET_SESSION = 10
+
 private val SESSION_TIMES = mapOf(
     1 to "08:00", 2 to "08:55", 3 to "10:10", 4 to "11:05",
     5 to "14:00", 6 to "14:55", 7 to "16:10", 8 to "17:05",
-    9 to "19:00", 10 to "19:55", 11 to "20:50",
+    9 to "19:00", 10 to "19:55",
 )
 
 /** 每节课时长（分钟）：节次结束 = 结束节次开始 + 45 分钟 */
@@ -81,8 +83,12 @@ fun sessionTimeRange(start: Int, end: Int): String {
 }
 
 /** 节次开始时刻（当天第几分钟）；未知节次返回 null */
-private fun sessionStartMinute(session: Int): Int? =
+internal fun sessionStartMinute(session: Int): Int? =
     SESSION_TIMES[session]?.let { LocalTime.parse(it).let { t -> t.hour * 60 + t.minute } }
+
+/** 节次结束时刻（当天第几分钟）；未知节次返回 null */
+internal fun sessionEndMinute(session: Int): Int? =
+    sessionStartMinute(session)?.plus(CLASS_DURATION_MINUTES)
 
 /** 当前时刻（当天第几分钟） */
 fun currentMinuteOfDay(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
@@ -177,9 +183,11 @@ fun buildWidgetGrid(
     val grid = mutableMapOf<String, WidgetGridCell>()
     for ((day, entries) in weekCourses) {
         for (entry in entries) {
-            if (entry.sessionStart < 1) continue // 时间未知的考试不占格
-            val cell = WidgetGridCell(entry, entry.rowSpan)
-            for (s in entry.sessionStart..entry.sessionEnd) {
+            if (entry.sessionStart < 1 || entry.sessionStart > MAX_WIDGET_SESSION) continue // 时间未知或超出全天节次的条目不占格
+            val clampedEnd = entry.sessionEnd.coerceAtMost(MAX_WIDGET_SESSION)
+            val clampedEntry = if (clampedEnd == entry.sessionEnd) entry else entry.copy(sessionEnd = clampedEnd)
+            val cell = WidgetGridCell(clampedEntry, clampedEntry.rowSpan)
+            for (s in clampedEntry.sessionStart..clampedEntry.sessionEnd) {
                 grid["$day-$s"] = cell
             }
         }
@@ -193,7 +201,7 @@ fun widgetGridMaxSession(grid: Map<String, WidgetGridCell>): Int {
         val end = cell.entry.sessionEnd
         if (end > max) max = end
     }
-    return max.coerceIn(8, 12)
+    return max.coerceIn(8, MAX_WIDGET_SESSION)
 }
 
 fun isWidgetCellCovered(grid: Map<String, WidgetGridCell>, day: Int, session: Int): Boolean {
@@ -451,14 +459,15 @@ private fun buildCourseColorMap(courses: List<ScheduleCourse>): Map<String, Int>
     return map
 }
 
-private fun computeWidgetState(
+internal fun computeWidgetState(
     data: WidgetSemesterData,
     exams: List<WidgetExamItem>,
     courses: List<ScheduleCourse>,
+    today: LocalDate = LocalDate.now(),
+    nowMin: Int = currentMinuteOfDay(),
 ): WidgetState {
-    val today = LocalDate.now()
     return when (val phase = resolveSemesterPhase(data.semesters, exams, today)) {
-        is SemesterPhase.Teaching -> teachingState(phase.semester, phase.weekNum, today, courses, exams)
+        is SemesterPhase.Teaching -> teachingState(phase.semester, phase.weekNum, today, nowMin, courses, exams)
         is SemesterPhase.ExamWeek -> WidgetState.ExamWeek(phase.nextExam)
         is SemesterPhase.Vacation -> WidgetState.Vacation(
             nextSemesterName = phase.nextSemester?.displayName(),
@@ -473,6 +482,7 @@ private fun teachingState(
     sem: WidgetSemesterItem,
     weekNum: Int,
     today: LocalDate,
+    nowMin: Int,
     courses: List<ScheduleCourse>,
     exams: List<WidgetExamItem>,
 ): WidgetState {
@@ -496,7 +506,6 @@ private fun teachingState(
         return (classes + examsByDate[date].orEmpty()).sortedBy { it.startMinute }
     }
 
-    val nowMin = currentMinuteOfDay()
     val todayEntries = entriesOn(today)
     val hasRemainingToday = todayEntries.any { it.endMinute > nowMin }
     val next: Pair<LocalDate, WidgetCourseEntry>? = generateSequence(today.plusDays(1)) { it.plusDays(1) }

@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface_bg"
+    android:clipToOutline="true"
+    android:orientation="vertical">
+
+    <!-- Header -->
+    <LinearLayout
+        android:id="@+id/week_header_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="5dp">
+
+            <TextView
+                android:id="@+id/week_number_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/week_date_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="10sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/week_semester_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <!-- Weekday header row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="18dp"
+            android:orientation="horizontal"
+            android:paddingStart="1dp"
+            android:paddingEnd="1dp">
+
+            <View
+                android:layout_width="22dp"
+                android:layout_height="18dp" />
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_0" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="一" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_0" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="一" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_1" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="二" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_1" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="二" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_2" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="三" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_2" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="三" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_3" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="四" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_3" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="四" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_4" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="五" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_4" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="五" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_5" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="六" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_5" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="六" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1">
+                <TextView android:id="@+id/week_wd_today_6" android:layout_width="16dp" android:layout_height="15dp" android:layout_gravity="center" android:background="@drawable/widget_today_badge_bg" android:gravity="center" android:text="日" android:textColor="@color/widget_on_primary_container" android:textSize="9sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/week_wd_normal_6" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="日" android:textColor="@color/widget_on_surface" android:textSize="9sp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/widget_outline" />
+    </LinearLayout>
+
+    <!-- Scrollable weekly grid bands -->
+    <ListView
+        android:id="@+id/week_band_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:cacheColorHint="@android:color/transparent"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:listSelector="@android:color/transparent"
+        android:paddingStart="1dp"
+        android:paddingEnd="1dp"
+        android:scrollbars="none" />
+
+    <!-- Non-grid status view (Vacation / ExamWeek / Placeholder / Error) -->
+    <LinearLayout
+        android:id="@+id/week_status_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/week_status_icon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="32sp" />
+
+        <TextView
+            android:id="@+id/week_status_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/week_status_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/week_status_extra"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/week_next_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="10sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/week_exam_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/widget_exam_card_bg"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/week_exam_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/week_exam_datetime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/week_exam_location"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="2"
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="10sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/week_exam_days"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Ending footer -->
+    <TextView
+        android:id="@+id/week_ending_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:textColor="@color/widget_day_red"
+        android:textSize="9sp"
+        android:visibility="gone" />
+</LinearLayout>

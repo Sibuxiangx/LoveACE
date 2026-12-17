@@ -8,4 +8,53 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background">#FEFFED</color>
+
+    <!-- Timetable widget theme colors -->
+    <color name="widget_surface">#FFFFFBFE</color>
+    <color name="widget_on_surface">#FF1C1B1F</color>
+    <color name="widget_on_surface_variant">#FF49454F</color>
+    <color name="widget_primary">#FF6750A4</color>
+    <color name="widget_primary_container">#FFEADDFF</color>
+    <color name="widget_on_primary_container">#FF21005D</color>
+    <color name="widget_outline">#1F000000</color>
+    <color name="widget_day_red">#FFD32F2F</color>
+    <color name="widget_today_column_bg">#0C6750A4</color>
+    <color name="widget_active_session_bg">#1F6750A4</color>
+
+    <!-- Course palette (light) -->
+    <color name="widget_course_bg_0">#2E0078D4</color>
+    <color name="widget_course_bg_1">#2E107C10</color>
+    <color name="widget_course_bg_2">#2E881798</color>
+    <color name="widget_course_bg_3">#2ECA5010</color>
+    <color name="widget_course_bg_4">#2E0063B1</color>
+    <color name="widget_course_bg_5">#2EE3008C</color>
+    <color name="widget_course_bg_6">#2E008575</color>
+    <color name="widget_course_bg_7">#2E8E562E</color>
+    <color name="widget_course_bg_8">#2E0099BC</color>
+    <color name="widget_course_bg_9">#2E7A7574</color>
+    <color name="widget_course_bg_exam">#2ED32F2F</color>
+
+    <color name="widget_course_border_0">#800078D4</color>
+    <color name="widget_course_border_1">#80107C10</color>
+    <color name="widget_course_border_2">#80881798</color>
+    <color name="widget_course_border_3">#80CA5010</color>
+    <color name="widget_course_border_4">#800063B1</color>
+    <color name="widget_course_border_5">#80E3008C</color>
+    <color name="widget_course_border_6">#80008575</color>
+    <color name="widget_course_border_7">#808E562E</color>
+    <color name="widget_course_border_8">#800099BC</color>
+    <color name="widget_course_border_9">#807A7574</color>
+    <color name="widget_course_border_exam">#80D32F2F</color>
+
+    <color name="widget_course_text_0">#FF0063B1</color>
+    <color name="widget_course_text_1">#FF0E6E0E</color>
+    <color name="widget_course_text_2">#FF6B1076</color>
+    <color name="widget_course_text_3">#FFA34D0A</color>
+    <color name="widget_course_text_4">#FF004E8C</color>
+    <color name="widget_course_text_5">#FFB3006E</color>
+    <color name="widget_course_text_6">#FF006A5D</color>
+    <color name="widget_course_text_7">#FF6E4224</color>
+    <color name="widget_course_text_8">#FF007A96</color>
+    <color name="widget_course_text_9">#FF3B3A39</color>
+    <color name="widget_course_text_exam">#FFD32F2F</color>
 </resources>

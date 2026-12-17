@@ -52,6 +52,12 @@
                 android:value="Persistent course schedule notification for students" />
         </service>
 
+        <!-- 课程表小组件列表适配服务（Android 8–11 兼容回退） -->
+        <service
+            android:name=".widget.TimetableRemoteViewsService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
         <!-- 学期单日小组件 -->
         <receiver
             android:name=".widget.SemesterDayWidgetReceiver"
@@ -59,6 +65,10 @@
             android:label="课程表 · 单日">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -72,6 +82,10 @@
             android:label="课程表 · 一周">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

@@ -1,7 +1,6 @@
 package tech.loveace.appv3.ui.viewmodel
 
 import android.app.Application
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,8 +77,8 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 if (shouldSyncWidget) {
                     WidgetDataStore.saveCourses(getApplication(), json.encodeToString(courses))
                     // 请求刷新 widget
-                    SemesterDayWidget().updateAll(getApplication())
-                    SemesterWeekWidget().updateAll(getApplication())
+                    SemesterDayWidget.updateAll(getApplication())
+                    SemesterWeekWidget.updateAll(getApplication())
                 }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
