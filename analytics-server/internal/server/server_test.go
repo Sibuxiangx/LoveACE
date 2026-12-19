@@ -90,7 +90,32 @@ func TestIngestAuthReplayAndSuccess(t *testing.T) {
 		t.Fatalf("replay status = %d, want 401", rec2.Code)
 	}
 
-	// 3. Healthz & BI HTML
+	// 3. miniprogram and web platforms are accepted; unknown platforms are rejected.
+	for i, tc := range []struct {
+		platform string
+		want     int
+	}{
+		{"miniprogram", http.StatusOK},
+		{"web", http.StatusOK},
+		{"qq", http.StatusBadRequest},
+	} {
+		p := map[string]any{
+			"client_id":   "go-dev-12345678",
+			"platform":    tc.platform,
+			"app_version": "go-backend",
+			"events": []map[string]any{
+				{"name": "login_success", "time": time.Now().UTC().Format(time.RFC3339)},
+			},
+		}
+		b, _ := json.Marshal(p)
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, signReq(t, http.MethodPost, "/v1/events", b, "k1", "s1", "nonce-plat-"+string(rune('a'+i))))
+		if rr.Code != tc.want {
+			t.Fatalf("platform %s status = %d, want %d body=%s", tc.platform, rr.Code, tc.want, rr.Body.String())
+		}
+	}
+
+	// 4. Healthz & BI HTML
 	recH := httptest.NewRecorder()
 	h.ServeHTTP(recH, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if recH.Code != http.StatusOK {

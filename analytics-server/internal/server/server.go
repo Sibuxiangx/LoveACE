@@ -29,6 +29,7 @@ var (
 	allowedPlatforms = map[string]bool{
 		"android": true, "ios": true, "desktop": true,
 		"windows": true, "macos": true, "linux": true,
+		"miniprogram": true, "web": true,
 	}
 	allowedEvents = map[string]bool{
 		"app_start":                 true,
